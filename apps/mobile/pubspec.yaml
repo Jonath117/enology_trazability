@@ -1,0 +1,51 @@
+name: enology_mobile
+description: "Aplicación móvil Android Offline-First y Edge Computing para la trazabilidad de procesos enológicos y control transaccional de inventarios (FEFO)."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # Estado y MVVM Reactivo (ADR-004)
+  flutter_riverpod: ^3.5.0
+  riverpod_annotation: ^4.0.8
+  go_router: ^14.8.1
+
+  # Persistencia Local Offline-First (ADR-003 / ADR-008)
+  drift: ^2.35.4
+  sqlite3_flutter_libs: ^0.6.0+eol
+  path_provider: ^2.1.5
+  path: ^1.9.1
+
+  # Red, Sincronización y Seguridad
+  dio: ^5.8.0+1
+  flutter_secure_storage: ^9.2.4
+  connectivity_plus: ^6.1.3
+  uuid: ^4.5.1
+
+  # Modelos Inmutables y Visualización Local en el Borde
+  freezed_annotation: ^3.0.0
+  json_annotation: ^4.12.0
+  fl_chart: ^0.70.2
+  intl: ^0.20.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+  # Generadores de Código y Testing
+  build_runner: ^2.17.1
+  drift_dev: ^2.35.3
+  riverpod_generator: ^4.0.10
+  freezed: ^4.0.3
+  json_serializable: ^6.15.2
+  mocktail: ^1.0.4
+
+flutter:
+  uses-material-design: true

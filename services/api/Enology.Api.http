@@ -1,0 +1,6 @@
+@Enology.Api_HostAddress = http://localhost:5291
+
+GET {{Enology.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

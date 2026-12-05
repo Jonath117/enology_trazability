@@ -1,0 +1,39 @@
+# Entorno, secretos y credenciales
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+**/secrets.json
+
+# Configuraciones locales de herramientas IA y agentes
+.gemini/
+.gentle-ai/
+.claude/
+.cursor/
+
+# .NET / Visual Studio / Build artifacts
+services/.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.sln.docstates
+
+# Flutter / Dart / Android / IDEs
+**/.dart_tool/
+**/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+apps/mobile/.idea/
+apps/mobile/*.iml
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+apps/mobile/android/captures/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

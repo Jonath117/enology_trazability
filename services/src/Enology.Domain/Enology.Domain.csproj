@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Enology.Domain</RootNamespace>
+    <AssemblyName>Enology.Domain</AssemblyName>
+  </PropertyGroup>
+</Project>

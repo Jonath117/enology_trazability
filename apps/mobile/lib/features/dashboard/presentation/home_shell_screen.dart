@@ -6,6 +6,7 @@ import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/catalogs/presentation/catalogs_screen.dart';
 import 'package:enology_mobile/features/fermentation/presentation/fermentation_screen.dart';
 import 'package:enology_mobile/features/reception/presentation/reception_screen.dart';
+import 'package:enology_mobile/features/sync/presentation/viewmodels/sync_viewmodel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -20,10 +21,23 @@ class HomeShellScreen extends ConsumerStatefulWidget {
 class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
   int _selectedIndex = 0;
 
+  Future<void> _handleSyncPressed() async {
+    await ref.read(syncViewModelProvider.notifier).syncNow();
+    if (!mounted) return;
+    final syncState = ref.read(syncViewModelProvider);
+    final msg = syncState.errorMessage ?? syncState.lastResult?.message;
+    if (msg != null && msg.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
-    final pendingAsync = ref.watch(pendingOutboxCountProvider);
+    final syncState = ref.watch(syncViewModelProvider);
+    final pendingAsync = ref.watch(syncPendingCountProvider);
     final pendingCount = pendingAsync.value ?? 0;
 
     final pages = [
@@ -70,6 +84,17 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                   .read(authProvider.notifier)
                   .toggleOfflineMode(!auth.isOfflineMode),
             ),
+          ),
+          IconButton(
+            tooltip: 'Sincronizar ahora',
+            onPressed: syncState.isSyncing ? null : _handleSyncPressed,
+            icon: syncState.isSyncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
           ),
           IconButton(
             tooltip: 'Cerrar sesión',
@@ -140,7 +165,8 @@ class _DashboardTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(appDatabaseProvider);
     final auth = ref.watch(authProvider);
-    final pendingCount = ref.watch(pendingOutboxCountProvider).value ?? 0;
+    final syncState = ref.watch(syncViewModelProvider);
+    final pendingCount = ref.watch(syncPendingCountProvider).value ?? 0;
 
     final lotsStream = (db.select(db.lotesVino)
           ..where((t) => t.isDeleted.equals(false)))
@@ -215,6 +241,54 @@ class _DashboardTab extends ConsumerWidget {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  syncState.errorMessage != null
+                                      ? Icons.sync_problem
+                                      : Icons.cloud_sync_outlined,
+                                  color: syncState.errorMessage != null
+                                      ? AppTheme.statusCritical
+                                      : AppTheme.winePrimary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    syncState.errorMessage ??
+                                        syncState.lastResult?.message ??
+                                        (pendingCount == 0
+                                            ? 'Cola Outbox al día con PostgreSQL'
+                                            : '$pendingCount cambio(s) locales listos para sincronizar'),
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              onPressed: syncState.isSyncing
+                                  ? null
+                                  : () => ref
+                                      .read(syncViewModelProvider.notifier)
+                                      .syncNow(),
+                              icon: const Icon(Icons.sync),
+                              label: Text(
+                                syncState.isSyncing
+                                    ? 'Sincronizando...'
+                                    : 'Sincronizar Outbox ($pendingCount)',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text(

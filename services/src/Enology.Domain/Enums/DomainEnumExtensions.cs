@@ -187,4 +187,42 @@ public static class DomainEnumExtensions
         "EMBOTELLADO" => EtapaEnologica.Embotellado,
         _ => throw new DomainException("LOTE_ETAPA_INVALIDA", $"Valor de etapa enológica inválido: '{value}'.")
     };
+
+    public static string ToDatabaseValue(this TipoAlerta tipo) => tipo switch
+    {
+        TipoAlerta.TemperaturaAlta => "TEMPERATURA_ALTA",
+        TipoAlerta.TemperaturaBaja => "TEMPERATURA_BAJA",
+        TipoAlerta.EstancamientoDensidad => "ESTANCAMIENTO_DENSIDAD",
+        TipoAlerta.InsumoProximoVencer => "INSUMO_PROXIMO_VENCER",
+        TipoAlerta.InsumoVencido => "INSUMO_VENCIDO",
+        TipoAlerta.StockCritico => "STOCK_CRITICO",
+        _ => throw new DomainException("ALERTA_TIPO_INVALIDO", $"Tipo de alerta no reconocido: {tipo}.")
+    };
+
+    public static TipoAlerta ParseTipoAlerta(string value) => value switch
+    {
+        "TEMPERATURA_ALTA" => TipoAlerta.TemperaturaAlta,
+        "TEMPERATURA_BAJA" => TipoAlerta.TemperaturaBaja,
+        "ESTANCAMIENTO_DENSIDAD" => TipoAlerta.EstancamientoDensidad,
+        "INSUMO_PROXIMO_VENCER" => TipoAlerta.InsumoProximoVencer,
+        "INSUMO_VENCIDO" => TipoAlerta.InsumoVencido,
+        "STOCK_CRITICO" => TipoAlerta.StockCritico,
+        _ => throw new DomainException("ALERTA_TIPO_INVALIDO", $"Valor de tipo de alerta inválido: '{value}'.")
+    };
+
+    public static string ToDatabaseValue(this SeveridadAlerta severidad) => severidad switch
+    {
+        SeveridadAlerta.Info => "INFO",
+        SeveridadAlerta.Advertencia => "ADVERTENCIA",
+        SeveridadAlerta.Critica => "CRITICA",
+        _ => throw new DomainException("ALERTA_SEVERIDAD_INVALIDA", $"Severidad de alerta no reconocida: {severidad}.")
+    };
+
+    public static SeveridadAlerta ParseSeveridadAlerta(string value) => value switch
+    {
+        "INFO" => SeveridadAlerta.Info,
+        "ADVERTENCIA" => SeveridadAlerta.Advertencia,
+        "CRITICA" => SeveridadAlerta.Critica,
+        _ => throw new DomainException("ALERTA_SEVERIDAD_INVALIDA", $"Valor de severidad de alerta inválido: '{value}'.")
+    };
 }

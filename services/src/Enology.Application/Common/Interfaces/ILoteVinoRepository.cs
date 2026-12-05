@@ -9,5 +9,7 @@ public interface ILoteVinoRepository
         int anioCampana,
         CancellationToken cancellationToken = default);
 
+    Task<LoteVino?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task AddAsync(LoteVino lote, CancellationToken cancellationToken = default);
 }

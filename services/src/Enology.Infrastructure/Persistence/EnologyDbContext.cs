@@ -18,6 +18,8 @@ public sealed class EnologyDbContext(DbContextOptions<EnologyDbContext> options)
     public DbSet<LoteVino> LotesVino => Set<LoteVino>();
     public DbSet<RecepcionUva> RecepcionesUva => Set<RecepcionUva>();
     public DbSet<PesadaRecepcion> PesadasRecepcion => Set<PesadaRecepcion>();
+    public DbSet<MedicionFermentacion> MedicionesFermentacion => Set<MedicionFermentacion>();
+    public DbSet<AlertaOperativa> AlertasOperativas => Set<AlertaOperativa>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

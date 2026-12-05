@@ -32,6 +32,8 @@ public static class DependencyInjection
         services.AddScoped<IMuestreoMadurezRepository, MuestreoMadurezRepository>();
         services.AddScoped<IRecepcionUvaRepository, RecepcionUvaRepository>();
         services.AddScoped<ILoteVinoRepository, LoteVinoRepository>();
+        services.AddScoped<IMedicionFermentacionRepository, MedicionFermentacionRepository>();
+        services.AddScoped<IAlertaOperativaRepository, AlertaOperativaRepository>();
         services.AddScoped<ISyncProcessor, PostgresSyncProcessor>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();

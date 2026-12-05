@@ -128,6 +128,7 @@ app.MapAuthEndpoints();
 app.MapUsersEndpoints();
 app.MapCatalogsEndpoints();
 app.MapHarvestReceptionEndpoints();
+app.MapFermentationEndpoints();
 app.MapSyncEndpoints();
 
 app.Run();

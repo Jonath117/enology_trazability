@@ -135,6 +135,8 @@ public sealed class HarvestReceptionHandlersTests
         private readonly List<LoteVino> _items = [];
         public Task<bool> ExistsByCodigoYCampanaAsync(string codigoLote, int anioCampana, CancellationToken ct = default)
             => Task.FromResult(_items.Any(l => l.CodigoLote == codigoLote && l.AnioCampana == anioCampana));
+        public Task<LoteVino?> GetByIdAsync(Guid id, CancellationToken ct = default)
+            => Task.FromResult(_items.FirstOrDefault(l => l.Id == id));
         public Task AddAsync(LoteVino l, CancellationToken ct = default) { _items.Add(l); return Task.CompletedTask; }
     }
 }

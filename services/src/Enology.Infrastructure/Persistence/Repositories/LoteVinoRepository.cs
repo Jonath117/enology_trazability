@@ -17,6 +17,12 @@ public sealed class LoteVinoRepository(EnologyDbContext dbContext) : ILoteVinoRe
             .AnyAsync(l => l.AnioCampana == anioCampana && EF.Functions.ILike(l.CodigoLote, normalized), cancellationToken);
     }
 
+    public Task<LoteVino?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return dbContext.LotesVino
+            .FirstOrDefaultAsync(l => l.Id == id, cancellationToken);
+    }
+
     public async Task AddAsync(LoteVino lote, CancellationToken cancellationToken = default)
     {
         await dbContext.LotesVino.AddAsync(lote, cancellationToken);

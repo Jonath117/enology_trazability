@@ -61,3 +61,29 @@ class FermentationReading {
   final bool frioActivado;
   final String? observaciones;
 }
+
+class OperationalAlertItem {
+  const OperationalAlertItem({
+    required this.id,
+    required this.tipoAlerta,
+    required this.severidad,
+    required this.mensaje,
+    required this.accionSugerida,
+    required this.fechaGeneracion,
+    required this.atendida,
+    this.medicionFermentacionId,
+    this.loteVinoId,
+    this.codigoLote,
+  });
+
+  final String id;
+  final String? medicionFermentacionId;
+  final String? loteVinoId;
+  final String? codigoLote;
+  final String tipoAlerta;
+  final String severidad;
+  final String mensaje;
+  final String accionSugerida;
+  final DateTime fechaGeneracion;
+  final bool atendida;
+}

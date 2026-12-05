@@ -57,3 +57,19 @@ class ManagedUserItem {
   final String rol;
   final String estado;
 }
+
+class ParcelaCatalogItem {
+  const ParcelaCatalogItem({
+    required this.id,
+    required this.nombreProveedor,
+    required this.codigoParcela,
+    required this.ubicacionVinedo,
+    required this.variedadPrincipal,
+  });
+
+  final String id;
+  final String nombreProveedor;
+  final String codigoParcela;
+  final String ubicacionVinedo;
+  final String variedadPrincipal;
+}

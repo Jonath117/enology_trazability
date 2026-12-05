@@ -493,39 +493,136 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
     }
   }
 
+  Future<void> _showNewParcelaDialog() async {
+    final providerCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final locationCtrl = TextEditingController();
+    final varietyCtrl = TextEditingController(text: 'Tannat');
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Nueva Parcela / Proveedor'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: providerCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor / Viñedo',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Código Parcela (ej. PAR-SAM-03)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: locationCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Ubicación (ej. Samaipata - Sector Norte)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: varietyCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Variedad Principal (ej. Tannat)',
+                  ),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final err = await ref
+                    .read(catalogsViewModelProvider.notifier)
+                    .createParcela(
+                      nombreProveedor: providerCtrl.text,
+                      codigoParcela: codeCtrl.text,
+                      ubicacionVinedo: locationCtrl.text,
+                      variedadPrincipal: varietyCtrl.text,
+                    );
+                if (err != null) {
+                  setModalState(() => dialogError = err);
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
     final isChief = auth.isChiefEnologist;
-    final activeSection = (!isChief && _sectionIndex > 1) ? 0 : _sectionIndex;
+    final activeSection = (!isChief && _sectionIndex > 2) ? 0 : _sectionIndex;
 
     return Scaffold(
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: SegmentedButton<int>(
-              segments: [
-                const ButtonSegment(
-                  value: 0,
-                  label: Text('Recipientes'),
-                  icon: Icon(Icons.storage),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.storage, size: 18),
+                  label: const Text('Recipientes'),
+                  selected: activeSection == 0,
+                  onSelected: (_) => setState(() => _sectionIndex = 0),
                 ),
-                const ButtonSegment(
-                  value: 1,
-                  label: Text('Perfiles'),
-                  icon: Icon(Icons.tune),
+                ChoiceChip(
+                  avatar: const Icon(Icons.tune, size: 18),
+                  label: const Text('Perfiles'),
+                  selected: activeSection == 1,
+                  onSelected: (_) => setState(() => _sectionIndex = 1),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.landscape_outlined, size: 18),
+                  label: const Text('Parcelas'),
+                  selected: activeSection == 2,
+                  onSelected: (_) => setState(() => _sectionIndex = 2),
                 ),
                 if (isChief)
-                  const ButtonSegment(
-                    value: 2,
-                    label: Text('Usuarios'),
-                    icon: Icon(Icons.group),
+                  ChoiceChip(
+                    avatar: const Icon(Icons.group, size: 18),
+                    label: const Text('Usuarios'),
+                    selected: activeSection == 3,
+                    onSelected: (_) => setState(() => _sectionIndex = 3),
                   ),
               ],
-              selected: {activeSection},
-              onSelectionChanged: (s) =>
-                  setState(() => _sectionIndex = s.first),
             ),
           ),
           if (!isChief)
@@ -554,6 +651,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
             child: switch (activeSection) {
               0 => _buildVesselsList(),
               1 => _buildProfilesList(),
+              2 => _buildParcelasList(),
               _ => _buildUsersList(auth.currentUser?.id),
             },
           ),
@@ -564,6 +662,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
               onPressed: () => switch (activeSection) {
                 0 => _showNewVesselDialog(),
                 1 => _showNewProfileDialog(),
+                2 => _showNewParcelaDialog(),
                 _ => _showNewUserDialog(),
               },
               icon: const Icon(Icons.add),
@@ -571,6 +670,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 switch (activeSection) {
                   0 => 'Nuevo Recipiente',
                   1 => 'Nuevo Perfil',
+                  2 => 'Nueva Parcela',
                   _ => 'Nuevo Usuario',
                 },
               ),
@@ -657,6 +757,37 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
               '${p.estiloVino} • Rango: ${p.tempMinC.toStringAsFixed(1)}–${p.tempMaxC.toStringAsFixed(1)} °C • Δ ≥ ${p.deltaDensidadMinDiaria} g/L/día',
             ),
             trailing: Text('c/${p.frecuenciaMedicionHoras}h'),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildParcelasList() {
+    final parcelas =
+        ref.watch(parcelasStreamProvider).value ?? const <ParcelaCatalogItem>[];
+    if (parcelas.isEmpty) {
+      return const Center(
+        child: Text('No hay proveedores ni parcelas registradas.'),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: parcelas.length,
+      itemBuilder: (context, idx) {
+        final p = parcelas[idx];
+        return Card(
+          child: ListTile(
+            leading: const Icon(
+              Icons.landscape_outlined,
+              color: AppTheme.winePrimary,
+            ),
+            title: Text(
+              '${p.codigoParcela} • ${p.variedadPrincipal}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text('${p.nombreProveedor}\n${p.ubicacionVinedo}'),
+            isThreeLine: true,
           ),
         );
       },

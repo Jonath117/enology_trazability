@@ -66,8 +66,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(find.text('Usuarios'), findsNothing);
+    expect(find.text('Parcelas'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.textContaining('Vista de solo lectura'), findsOneWidget);
+
+    await tester.tap(find.text('Parcelas'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    expect(find.textContaining('PAR-SAM-01'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -118,6 +127,13 @@ void main() {
     expect(find.text('Nuevo Usuario'), findsOneWidget);
     expect(find.text('Elena Vargas'), findsOneWidget);
     expect(find.text('Carlos Méndez'), findsOneWidget);
+
+    await tester.tap(find.text('Parcelas'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    expect(find.text('Nueva Parcela'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

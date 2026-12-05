@@ -83,6 +83,27 @@ class CatalogsRepositoryImpl implements CatalogsRepository {
   }
 
   @override
+  Stream<List<ParcelaCatalogItem>> watchParcelas() {
+    final query = _db.select(_db.proveedoresParcelas)
+      ..where((p) => p.isDeleted.equals(false))
+      ..orderBy([(p) => OrderingTerm.asc(p.codigoParcela)]);
+
+    return query.watch().map(
+          (rows) => rows
+              .map(
+                (p) => ParcelaCatalogItem(
+                  id: p.id,
+                  nombreProveedor: p.nombreProveedor,
+                  codigoParcela: p.codigoParcela,
+                  ubicacionVinedo: p.ubicacionVinedo,
+                  variedadPrincipal: p.variedadPrincipal,
+                ),
+              )
+              .toList(),
+        );
+  }
+
+  @override
   Future<void> createVessel({
     required String codigo,
     required String tipo,
@@ -318,6 +339,75 @@ class CatalogsRepositoryImpl implements CatalogsRepository {
           payload: {
             'id': user.id,
             'estado': nextStatus,
+          },
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> createParcela({
+    required String nombreProveedor,
+    required String codigoParcela,
+    required String ubicacionVinedo,
+    required String variedadPrincipal,
+    required String apiBaseUrl,
+    String? accessToken,
+  }) async {
+    final normalizedCode = codigoParcela.trim().toUpperCase();
+    final duplicate = await (_db.select(_db.proveedoresParcelas)
+          ..where((p) => p.codigoParcela.equals(normalizedCode)))
+        .getSingleOrNull();
+    if (duplicate != null) {
+      throw const RemoteRejectedException(
+        'Ya existe una parcela registrada con ese código.',
+      );
+    }
+
+    var id = uuidGenerator.v4();
+    var syncStatus = 'PENDING';
+    final now = DateTime.now().toUtc();
+
+    if (accessToken != null && accessToken.isNotEmpty) {
+      final remoteRes = await _remote.createParcela(
+        apiBaseUrl: apiBaseUrl,
+        token: accessToken,
+        nombreProveedor: nombreProveedor,
+        codigoParcela: normalizedCode,
+        ubicacionVinedo: ubicacionVinedo,
+        variedadPrincipal: variedadPrincipal,
+      );
+      if (remoteRes != null && remoteRes['id'] != null) {
+        id = remoteRes['id'].toString();
+        syncStatus = 'SYNCED';
+      }
+    }
+
+    await _db.transaction(() async {
+      await _db.into(_db.proveedoresParcelas).insert(
+            ProveedoresParcelasCompanion.insert(
+              id: id,
+              syncStatus: Value(syncStatus),
+              createdAt: now,
+              updatedAt: now,
+              nombreProveedor: nombreProveedor,
+              codigoParcela: normalizedCode,
+              ubicacionVinedo: ubicacionVinedo,
+              variedadPrincipal: variedadPrincipal,
+            ),
+          );
+      if (syncStatus == 'PENDING') {
+        await enqueueOutbox(
+          _db,
+          entidadNombre: 'proveedores_parcelas',
+          entidadId: id,
+          operacion: 'CREATE',
+          payload: {
+            'id': id,
+            'nombre_proveedor': nombreProveedor,
+            'codigo_parcela': normalizedCode,
+            'ubicacion_vinedo': ubicacionVinedo,
+            'variedad_principal': variedadPrincipal,
           },
         );
       }

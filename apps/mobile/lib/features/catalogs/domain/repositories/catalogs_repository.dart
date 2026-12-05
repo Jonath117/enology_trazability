@@ -7,6 +7,8 @@ abstract interface class CatalogsRepository {
 
   Stream<List<ManagedUserItem>> watchUsers();
 
+  Stream<List<ParcelaCatalogItem>> watchParcelas();
+
   Future<void> createVessel({
     required String codigo,
     required String tipo,
@@ -40,6 +42,15 @@ abstract interface class CatalogsRepository {
 
   Future<void> toggleUserStatus({
     required ManagedUserItem user,
+    required String apiBaseUrl,
+    String? accessToken,
+  });
+
+  Future<void> createParcela({
+    required String nombreProveedor,
+    required String codigoParcela,
+    required String ubicacionVinedo,
+    required String variedadPrincipal,
     required String apiBaseUrl,
     String? accessToken,
   });

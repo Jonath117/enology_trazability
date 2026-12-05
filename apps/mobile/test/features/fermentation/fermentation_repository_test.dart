@@ -37,5 +37,25 @@ void main() {
     final outbox = await db.select(db.syncOutbox).get();
     expect(outbox.any((o) => o.entidadNombre == 'mediciones_fermentacion'), isTrue);
     expect(outbox.any((o) => o.entidadNombre == 'alertas_operativas'), isTrue);
+
+    final lotAlerts = await repo.watchAlertsByLot(lot.id).first;
+    final pendingAlert = lotAlerts.firstWhere((a) => !a.atendida);
+
+    await repo.resolveAlert(pendingAlert.id);
+
+    final updatedAlerts = await repo.watchAlertsByLot(lot.id).first;
+    final resolved = updatedAlerts.firstWhere((a) => a.id == pendingAlert.id);
+    expect(resolved.atendida, isTrue);
+
+    final outboxAfter = await db.select(db.syncOutbox).get();
+    expect(
+      outboxAfter.any(
+        (o) =>
+            o.entidadNombre == 'alertas_operativas' &&
+            o.entidadId == pendingAlert.id &&
+            o.operacion == 'UPDATE',
+      ),
+      isTrue,
+    );
   });
 }

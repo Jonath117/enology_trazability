@@ -130,4 +130,36 @@ void main() {
       isNotNull,
     );
   });
+
+  test('validateParcela valida proveedor, codigo, ubicacion y variedad', () {
+    expect(
+      CatalogValidators.validateParcela(
+        nombreProveedor: 'Viñedo El Fuerte',
+        codigoParcela: 'PAR-SAM-03',
+        ubicacionVinedo: 'Samaipata - Sector Norte',
+        variedadPrincipal: 'Syrah',
+      ),
+      isNull,
+    );
+
+    expect(
+      CatalogValidators.validateParcela(
+        nombreProveedor: '   ',
+        codigoParcela: 'PAR-01',
+        ubicacionVinedo: 'Samaipata',
+        variedadPrincipal: 'Tannat',
+      ),
+      isNotNull,
+    );
+
+    expect(
+      CatalogValidators.validateParcela(
+        nombreProveedor: 'Viñedo',
+        codigoParcela: '',
+        ubicacionVinedo: 'Samaipata',
+        variedadPrincipal: 'Tannat',
+      ),
+      isNotNull,
+    );
+  });
 }

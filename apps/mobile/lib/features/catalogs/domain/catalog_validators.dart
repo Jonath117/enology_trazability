@@ -123,4 +123,29 @@ final class CatalogValidators {
     }
     return null;
   }
+
+  static String? validateParcela({
+    required String nombreProveedor,
+    required String codigoParcela,
+    required String ubicacionVinedo,
+    required String variedadPrincipal,
+  }) {
+    final providerTrimmed = nombreProveedor.trim();
+    if (providerTrimmed.isEmpty || providerTrimmed.length > 120) {
+      return 'El nombre del proveedor es obligatorio (máx. 120 caracteres).';
+    }
+    final codeTrimmed = codigoParcela.trim();
+    if (codeTrimmed.isEmpty || codeTrimmed.length > 60) {
+      return 'El código de parcela es obligatorio (máx. 60 caracteres).';
+    }
+    final locationTrimmed = ubicacionVinedo.trim();
+    if (locationTrimmed.isEmpty || locationTrimmed.length > 150) {
+      return 'La ubicación del viñedo es obligatoria (máx. 150 caracteres).';
+    }
+    final varietyTrimmed = variedadPrincipal.trim();
+    if (varietyTrimmed.isEmpty || varietyTrimmed.length > 80) {
+      return 'La variedad principal es obligatoria (máx. 80 caracteres).';
+    }
+    return null;
+  }
 }

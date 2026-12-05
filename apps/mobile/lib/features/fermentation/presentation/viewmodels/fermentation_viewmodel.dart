@@ -24,6 +24,11 @@ final fermentationReadingsProvider =
   return ref.watch(fermentationRepositoryProvider).watchReadingsByLot(lotId);
 });
 
+final fermentationAlertsProvider =
+    StreamProvider.family<List<OperationalAlertItem>, String>((ref, lotId) {
+  return ref.watch(fermentationRepositoryProvider).watchAlertsByLot(lotId);
+});
+
 class FermentationViewState {
   const FermentationViewState({
     this.isSaving = false,
@@ -118,6 +123,18 @@ class FermentationViewModel extends Notifier<FermentationViewState> {
     } catch (e) {
       state = state.copyWith(
         isSaving: false,
+        formError: e.toString().replaceFirst('Exception: ', ''),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> resolveAlert(String alertId) async {
+    try {
+      await ref.read(fermentationRepositoryProvider).resolveAlert(alertId);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
         formError: e.toString().replaceFirst('Exception: ', ''),
       );
       return false;

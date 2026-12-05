@@ -8,6 +8,10 @@ abstract interface class FermentationRepository {
 
   Stream<List<FermentationReading>> watchReadingsByLot(String loteVinoId);
 
+  Stream<List<OperationalAlertItem>> watchAlertsByLot(String loteVinoId);
+
+  Future<void> resolveAlert(String alertId);
+
   Future<List<GeneratedEdgeAlert>> recordMeasurement({
     required FermentationLot lot,
     required FermentationProfile profile,

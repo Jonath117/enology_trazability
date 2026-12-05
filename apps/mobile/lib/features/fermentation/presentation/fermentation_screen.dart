@@ -141,6 +141,9 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
         final readingsAsync = ref.watch(
           fermentationReadingsProvider(selectedLot.id),
         );
+        final alertsAsync = ref.watch(
+          fermentationAlertsProvider(selectedLot.id),
+        );
 
         return profileAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -155,6 +158,10 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
 
             final readings =
                 readingsAsync.value ?? const <FermentationReading>[];
+            final lotAlerts =
+                alertsAsync.value ?? const <OperationalAlertItem>[];
+            final pendingAlertsCount =
+                lotAlerts.where((a) => !a.atendida).length;
 
             return ListView(
               padding: const EdgeInsets.all(16),
@@ -195,6 +202,50 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
                   tempToY: _tempToChartY,
                   yToTemp: _chartYToTemp,
                 ),
+                if (lotAlerts.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.notifications_active_outlined,
+                        color: AppTheme.winePrimary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Alertas Operativas del Lote ($pendingAlertsCount pendientes)',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ...lotAlerts.map(
+                    (a) => _LotAlertCard(
+                      alert: a,
+                      onResolve: a.atendida
+                          ? null
+                          : () async {
+                              final ok = await ref
+                                  .read(fermentationViewModelProvider.notifier)
+                                  .resolveAlert(a.id);
+                              if (ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Alerta marcada como atendida (pendiente de sync).',
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                    ),
+                  ),
+                ],
                 if (vmState.lastTriggeredAlerts.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   ...vmState.lastTriggeredAlerts.map(
@@ -373,6 +424,79 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
           },
         );
       },
+    );
+  }
+}
+
+class _LotAlertCard extends StatelessWidget {
+  const _LotAlertCard({
+    required this.alert,
+    this.onResolve,
+  });
+
+  final OperationalAlertItem alert;
+  final VoidCallback? onResolve;
+
+  @override
+  Widget build(BuildContext context) {
+    final isResolved = alert.atendida;
+    final isCritical = alert.severidad == 'CRITICA';
+    final accentColor = isResolved
+        ? AppTheme.statusOk
+        : (isCritical ? AppTheme.statusCritical : AppTheme.statusWarning);
+
+    return Card(
+      color: isResolved ? null : accentColor.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isResolved
+                      ? Icons.check_circle_outline
+                      : Icons.warning_amber_rounded,
+                  color: accentColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${alert.tipoAlerta} • ${alert.severidad}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: accentColor,
+                    ),
+                  ),
+                ),
+                Chip(
+                  label: Text(isResolved ? 'Atendida' : 'Pendiente'),
+                  backgroundColor: accentColor.withValues(alpha: 0.14),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(alert.mensaje),
+            const SizedBox(height: 2),
+            Text(
+              'Acción: ${alert.accionSugerida}',
+              style: const TextStyle(color: Colors.black54, fontSize: 13),
+            ),
+            if (!isResolved && onResolve != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 48,
+                child: FilledButton.tonalIcon(
+                  onPressed: onResolve,
+                  icon: const Icon(Icons.task_alt),
+                  label: const Text('Marcar atendida'),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

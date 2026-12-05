@@ -24,6 +24,10 @@ final usersStreamProvider = StreamProvider<List<ManagedUserItem>>((ref) {
   return ref.watch(catalogsRepositoryProvider).watchUsers();
 });
 
+final parcelasStreamProvider = StreamProvider<List<ParcelaCatalogItem>>((ref) {
+  return ref.watch(catalogsRepositoryProvider).watchParcelas();
+});
+
 final catalogsViewModelProvider =
     NotifierProvider<CatalogsViewModel, bool>(CatalogsViewModel.new);
 
@@ -161,6 +165,41 @@ class CatalogsViewModel extends Notifier<bool> {
       final token = await _activeOnlineToken();
       await ref.read(catalogsRepositoryProvider).toggleUserStatus(
             user: user,
+            apiBaseUrl: ref.read(authProvider).apiBaseUrl,
+            accessToken: token,
+          );
+      return null;
+    } on RemoteRejectedException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    } finally {
+      state = false;
+    }
+  }
+
+  Future<String?> createParcela({
+    required String nombreProveedor,
+    required String codigoParcela,
+    required String ubicacionVinedo,
+    required String variedadPrincipal,
+  }) async {
+    final validationError = CatalogValidators.validateParcela(
+      nombreProveedor: nombreProveedor,
+      codigoParcela: codigoParcela,
+      ubicacionVinedo: ubicacionVinedo,
+      variedadPrincipal: variedadPrincipal,
+    );
+    if (validationError != null) return validationError;
+
+    state = true;
+    try {
+      final token = await _activeOnlineToken();
+      await ref.read(catalogsRepositoryProvider).createParcela(
+            nombreProveedor: nombreProveedor.trim(),
+            codigoParcela: codigoParcela.trim().toUpperCase(),
+            ubicacionVinedo: ubicacionVinedo.trim(),
+            variedadPrincipal: variedadPrincipal.trim(),
             apiBaseUrl: ref.read(authProvider).apiBaseUrl,
             accessToken: token,
           );

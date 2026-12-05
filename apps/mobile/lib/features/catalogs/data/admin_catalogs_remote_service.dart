@@ -113,6 +113,26 @@ class AdminCatalogsRemoteService {
     );
   }
 
+  Future<Map<String, dynamic>?> createParcela({
+    required String apiBaseUrl,
+    required String token,
+    required String nombreProveedor,
+    required String codigoParcela,
+    required String ubicacionVinedo,
+    required String variedadPrincipal,
+  }) async {
+    return _post(
+      url: '$apiBaseUrl/api/harvest/parcelas',
+      token: token,
+      data: {
+        'nombreProveedor': nombreProveedor,
+        'codigoParcela': codigoParcela,
+        'ubicacionVinedo': ubicacionVinedo,
+        'variedadPrincipal': variedadPrincipal,
+      },
+    );
+  }
+
   Future<Map<String, dynamic>?> _post({
     required String url,
     required String token,

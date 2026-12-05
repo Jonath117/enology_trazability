@@ -1,4 +1,4 @@
-import 'package:enology_mobile/core/database/app_database.dart';
+import 'package:enology_mobile/features/fermentation/domain/entities/fermentation_models.dart';
 
 class GeneratedEdgeAlert {
   const GeneratedEdgeAlert({
@@ -40,8 +40,8 @@ abstract final class FermentationRuleEngine {
     required double temperaturaC,
     required double densidadGl,
     required DateTime fechaMedicion,
-    required ParametroFermentacionRow profile,
-    required List<MedicionFermentacionRow> previousReadings,
+    required FermentationProfile profile,
+    required List<FermentationReading> previousReadings,
   }) {
     final alerts = <GeneratedEdgeAlert>[];
 
@@ -87,7 +87,8 @@ abstract final class FermentationRuleEngine {
               severidad: 'CRITICA',
               mensaje:
                   'Posible parada fermentativa en $codigoLote: caída Δ=${drop.toStringAsFixed(1)} g/L (< ${profile.deltaDensidadMinDiaria.toStringAsFixed(1)} g/L/día).',
-              accionSugerida: 'Verificar temperatura, oxigenación por remontado abierto y nutrientes.',
+              accionSugerida:
+                  'Verificar temperatura, oxigenación por remontado abierto y nutrientes.',
             ),
           );
         }

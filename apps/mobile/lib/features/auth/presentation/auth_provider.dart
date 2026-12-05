@@ -96,6 +96,18 @@ class AuthNotifier extends Notifier<AuthState> {
     );
   }
 
+  Future<void> restoreSession() async {
+    final restored = await ref.read(authServiceProvider).restoreSavedSession();
+    if (restored != null) {
+      state = state.copyWith(
+        currentUser: restored.user,
+        viaServer: restored.viaServer,
+        statusMessage: restored.statusMessage,
+        clearError: true,
+      );
+    }
+  }
+
   Future<void> logout() async {
     await ref.read(authServiceProvider).clearSecureSession();
     state = state.copyWith(clearUser: true, clearError: true, viaServer: false);

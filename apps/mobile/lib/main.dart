@@ -10,11 +10,26 @@ void main() {
   runApp(const ProviderScope(child: EnologyApp()));
 }
 
-class EnologyApp extends ConsumerWidget {
+class EnologyApp extends ConsumerStatefulWidget {
   const EnologyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EnologyApp> createState() => _EnologyAppState();
+}
+
+class _EnologyAppState extends ConsumerState<EnologyApp> {
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      if (mounted) {
+        ref.read(authProvider.notifier).restoreSession();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider.select((s) => s.currentUser));
 
     return MaterialApp(

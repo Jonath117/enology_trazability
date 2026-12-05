@@ -127,5 +127,6 @@ app.MapGet("/health", () => Results.Ok(new
 app.MapAuthEndpoints();
 app.MapUsersEndpoints();
 app.MapCatalogsEndpoints();
+app.MapSyncEndpoints();
 
 app.Run();

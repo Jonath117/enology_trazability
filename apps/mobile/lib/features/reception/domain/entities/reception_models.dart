@@ -105,3 +105,33 @@ class ReceptionWeighing {
   final double pesoNetoKg;
   final DateTime fechaPesada;
 }
+
+class MaturitySample {
+  const MaturitySample({
+    required this.id,
+    required this.proveedorParcelaId,
+    required this.codigoParcela,
+    required this.usuarioId,
+    required this.fechaMuestreo,
+    required this.variedadUva,
+    required this.gradosBrix,
+    required this.ph,
+    required this.acidezTotalGl,
+    required this.estadoSanitario,
+    required this.autorizadoCosecha,
+    this.observaciones,
+  });
+
+  final String id;
+  final String proveedorParcelaId;
+  final String codigoParcela;
+  final String usuarioId;
+  final DateTime fechaMuestreo;
+  final String variedadUva;
+  final double gradosBrix;
+  final double ph;
+  final double acidezTotalGl;
+  final String estadoSanitario;
+  final bool autorizadoCosecha;
+  final String? observaciones;
+}

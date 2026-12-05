@@ -2,6 +2,7 @@ import 'package:enology_mobile/core/providers/database_provider.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/reception/data/repositories/reception_repository_impl.dart';
 import 'package:enology_mobile/features/reception/domain/entities/reception_models.dart';
+import 'package:enology_mobile/features/reception/domain/maturity_validator.dart';
 import 'package:enology_mobile/features/reception/domain/repositories/reception_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,6 +17,10 @@ final receptionsStreamProvider = StreamProvider<List<GrapeReception>>((ref) {
 final receptionWeighingsProvider =
     StreamProvider.family<List<ReceptionWeighing>, String>((ref, receptionId) {
   return ref.watch(receptionRepositoryProvider).watchWeighings(receptionId);
+});
+
+final maturitySamplesStreamProvider = StreamProvider<List<MaturitySample>>((ref) {
+  return ref.watch(receptionRepositoryProvider).watchMaturitySamples();
 });
 
 class ReceptionViewState {
@@ -152,6 +157,74 @@ class ReceptionViewModel extends Notifier<ReceptionViewState> {
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
       );
       return false;
+    }
+  }
+
+  Future<String?> recordMaturitySample({
+    required ParcelaOption parcela,
+    required double brix,
+    required double ph,
+    required double acidezTotalGl,
+    required String estadoSanitario,
+    required bool autorizadoCosecha,
+    String? observaciones,
+  }) async {
+    final validationError = MaturityValidator.validate(
+      brix: brix,
+      ph: ph,
+      acidezTotalGl: acidezTotalGl,
+      estadoSanitario: estadoSanitario,
+    );
+    if (validationError != null) return validationError;
+
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      final auth = ref.read(authProvider);
+      final userId = auth.currentUser?.id ?? DemoSeedService.enologoId;
+      final effectiveAuth = auth.isChiefEnologist && autorizadoCosecha;
+
+      await ref.read(receptionRepositoryProvider).recordMaturitySample(
+            parcela: parcela,
+            userId: userId,
+            brix: brix,
+            ph: ph,
+            acidezTotalGl: acidezTotalGl,
+            estadoSanitario: estadoSanitario,
+            autorizadoCosecha: effectiveAuth,
+            observaciones: observaciones,
+          );
+      state = state.copyWith(isBusy: false, clearError: true);
+      return null;
+    } catch (e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      state = state.copyWith(isBusy: false, errorMessage: msg);
+      return msg;
+    }
+  }
+
+  Future<void> setHarvestAuthorization({
+    required String sampleId,
+    required bool authorized,
+  }) async {
+    if (!ref.read(authProvider).isChiefEnologist) {
+      state = state.copyWith(
+        errorMessage: 'Solo ENOLOGO_JEFE puede autorizar la cosecha.',
+      );
+      return;
+    }
+
+    state = state.copyWith(isBusy: true, clearError: true);
+    try {
+      await ref.read(receptionRepositoryProvider).setHarvestAuthorization(
+            sampleId: sampleId,
+            authorized: authorized,
+          );
+      state = state.copyWith(isBusy: false, clearError: true);
+    } catch (e) {
+      state = state.copyWith(
+        isBusy: false,
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      );
     }
   }
 }

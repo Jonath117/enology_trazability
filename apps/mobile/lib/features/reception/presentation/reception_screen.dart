@@ -1,4 +1,5 @@
 import 'package:enology_mobile/core/theme/app_theme.dart';
+import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/reception/domain/entities/reception_models.dart';
 import 'package:enology_mobile/features/reception/presentation/viewmodels/reception_viewmodel.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ class ReceptionScreen extends ConsumerStatefulWidget {
 }
 
 class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
+  int _sectionIndex = 0;
   final _pesoCtrl = TextEditingController();
   final _unidadesCtrl = TextEditingController(text: '2');
   final _taraCustomCtrl = TextEditingController(text: '2.70');
@@ -373,94 +375,413 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     );
   }
 
+  Future<void> _openNewMaturityDialog() async {
+    final vm = ref.read(receptionViewModelProvider.notifier);
+    final parcelas = await vm.loadParcelas();
+    if (parcelas.isEmpty || !mounted) return;
+
+    final isChief = ref.read(authProvider).isChiefEnologist;
+    var selectedParcela = parcelas.first;
+    final brixCtrl = TextEditingController(text: '23.5');
+    final phCtrl = TextEditingController(text: '3.45');
+    final acidezCtrl = TextEditingController(text: '6.0');
+    final sanitarioCtrl = TextEditingController(text: 'Óptimo — Sin botritis');
+    final obsCtrl = TextEditingController();
+    var autorizado = false;
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          title: const Text('Nuevo Muestreo de Madurez'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedParcela.id,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor / Parcela',
+                  ),
+                  items: parcelas
+                      .map(
+                        (p) => DropdownMenuItem(
+                          value: p.id,
+                          child: Text(
+                            '${p.codigoParcela} (${p.variedadPrincipal})',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) => setModal(
+                    () => selectedParcela =
+                        parcelas.firstWhere((p) => p.id == id),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: brixCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: '°Brix [5–35]',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: phCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'pH [2–5]',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: acidezCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Acidez total (g/L)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: sanitarioCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Estado sanitario',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: obsCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Observaciones (opcional)',
+                  ),
+                ),
+                if (isChief) ...[
+                  const SizedBox(height: 6),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Autorizar cosecha inmediatamente'),
+                    value: autorizado,
+                    onChanged: (v) => setModal(() => autorizado = v),
+                  ),
+                ],
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final brix =
+                    double.tryParse(brixCtrl.text.replaceAll(',', '.')) ?? -1;
+                final ph =
+                    double.tryParse(phCtrl.text.replaceAll(',', '.')) ?? -1;
+                final acidez =
+                    double.tryParse(acidezCtrl.text.replaceAll(',', '.')) ?? 0;
+
+                final err = await vm.recordMaturitySample(
+                  parcela: selectedParcela,
+                  brix: brix,
+                  ph: ph,
+                  acidezTotalGl: acidez,
+                  estadoSanitario: sanitarioCtrl.text,
+                  autorizadoCosecha: autorizado,
+                  observaciones: obsCtrl.text,
+                );
+                if (err != null) {
+                  setModal(() => dialogError = err);
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Guardar Muestreo'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final receptionsAsync = ref.watch(receptionsStreamProvider);
     final vmState = ref.watch(receptionViewModelProvider);
+    final isChief = ref.watch(authProvider).isChiefEnologist;
 
-    return receptionsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(child: Text('Error al cargar recepciones: $err')),
-      data: (all) {
-        final active = all.where((r) => r.estado == 'EN_PESAJE').firstOrNull;
-        final closed = all.where((r) => r.estado == 'CERRADA').toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                label: Text('Pesaje RB 06'),
+                icon: Icon(Icons.scale),
+              ),
+              ButtonSegment(
+                value: 1,
+                label: Text('Madurez'),
+                icon: Icon(Icons.biotech),
+              ),
+            ],
+            selected: {_sectionIndex},
+            onSelectionChanged: (s) => setState(() => _sectionIndex = s.first),
+          ),
+        ),
+        Expanded(
+          child: _sectionIndex == 0
+              ? receptionsAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) =>
+                      Center(child: Text('Error al cargar recepciones: $err')),
+                  data: (all) {
+                    final active =
+                        all.where((r) => r.estado == 'EN_PESAJE').firstOrNull;
+                    final closed =
+                        all.where((r) => r.estado == 'CERRADA').toList();
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (active == null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.scale,
-                        size: 42,
-                        color: AppTheme.winePrimary,
+                    return ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        if (active == null)
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.scale,
+                                    size: 42,
+                                    color: AppTheme.winePrimary,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Sin recepción activa en báscula',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Inicia una planilla RB 06 para registrar pesadas por tandas de cajas o tachos en SQLite WAL.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  FilledButton.icon(
+                                    onPressed: _openNewReceptionDialog,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Nueva Recepción RB 06'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          _ActiveReceptionSection(
+                            active: active,
+                            weighings: ref
+                                    .watch(receptionWeighingsProvider(active.id))
+                                    .value ??
+                                const <ReceptionWeighing>[],
+                            pesoCtrl: _pesoCtrl,
+                            unidadesCtrl: _unidadesCtrl,
+                            taraCustomCtrl: _taraCustomCtrl,
+                            errorMessage: vmState.errorMessage,
+                            isBusy: vmState.isBusy,
+                            onAddWeighing: () => _addWeighing(active),
+                            onCloseAndEncubar: (count) =>
+                                _closeAndEncubarDialog(active, count),
+                          ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Recepciones cerradas',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...closed.map(
+                          (r) => Card(
+                            child: ListTile(
+                              leading: const Icon(
+                                Icons.verified,
+                                color: AppTheme.statusOk,
+                              ),
+                              title: Text(
+                                '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}',
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                )
+              : _MaturityTab(
+                  isChief: isChief,
+                  onAddSample: _openNewMaturityDialog,
+                  onToggleAuthorize: (sample) => ref
+                      .read(receptionViewModelProvider.notifier)
+                      .setHarvestAuthorization(
+                        sampleId: sample.id,
+                        authorized: !sample.autorizadoCosecha,
                       ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Sin recepción activa en báscula',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MaturityTab extends ConsumerWidget {
+  const _MaturityTab({
+    required this.isChief,
+    required this.onAddSample,
+    required this.onToggleAuthorize,
+  });
+
+  final bool isChief;
+  final VoidCallback onAddSample;
+  final ValueChanged<MaturitySample> onToggleAuthorize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final samplesAsync = ref.watch(maturitySamplesStreamProvider);
+    final samples = samplesAsync.value ?? const <MaturitySample>[];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        FilledButton.icon(
+          onPressed: onAddSample,
+          icon: const Icon(Icons.add),
+          label: const Text('Nuevo Muestreo de Madurez'),
+        ),
+        const SizedBox(height: 12),
+        if (samples.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.biotech, color: AppTheme.winePrimary),
+              title: Text('Sin muestreos registrados'),
+              subtitle: Text(
+                'Registra °Brix, pH y acidez en parcela para autorizar vendimia.',
+              ),
+            ),
+          )
+        else
+          ...samples.map(
+            (s) => Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${s.codigoParcela} • ${s.variedadUva}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        Chip(
+                          label: Text(
+                            s.autorizadoCosecha
+                                ? 'Cosecha autorizada'
+                                : 'Pendiente',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          backgroundColor: s.autorizadoCosecha
+                              ? AppTheme.statusOk.withValues(alpha: 0.14)
+                              : AppTheme.statusWarning.withValues(alpha: 0.14),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${s.gradosBrix.toStringAsFixed(1)} °Brix • pH ${s.ph.toStringAsFixed(2)} • Acidez ${s.acidezTotalGl.toStringAsFixed(1)} g/L',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${s.estadoSanitario} • ${DateFormat('dd/MM/yyyy HH:mm').format(s.fechaMuestreo.toLocal())}',
+                      style: const TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                    if (s.observaciones != null) ...[
+                      const SizedBox(height: 4),
+                      Text(s.observaciones!, style: const TextStyle(fontSize: 12)),
+                    ],
+                    if (isChief) ...[
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton.icon(
+                          onPressed: () => onToggleAuthorize(s),
+                          icon: Icon(
+                            s.autorizadoCosecha
+                                ? Icons.cancel_outlined
+                                : Icons.verified_outlined,
+                          ),
+                          label: Text(
+                            s.autorizadoCosecha
+                                ? 'Revocar autorización'
+                                : 'Autorizar cosecha',
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Inicia una planilla RB 06 para registrar pesadas por tandas de cajas o tachos en SQLite WAL.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: _openNewReceptionDialog,
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nueva Recepción RB 06'),
-                      ),
                     ],
-                  ),
-                ),
-              )
-            else
-              _ActiveReceptionSection(
-                active: active,
-                weighings: ref.watch(receptionWeighingsProvider(active.id)).value ??
-                    const <ReceptionWeighing>[],
-                pesoCtrl: _pesoCtrl,
-                unidadesCtrl: _unidadesCtrl,
-                taraCustomCtrl: _taraCustomCtrl,
-                errorMessage: vmState.errorMessage,
-                isBusy: vmState.isBusy,
-                onAddWeighing: () => _addWeighing(active),
-                onCloseAndEncubar: (count) =>
-                    _closeAndEncubarDialog(active, count),
-              ),
-            const SizedBox(height: 20),
-            Text(
-              'Recepciones cerradas',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            ...closed.map(
-              (r) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.verified, color: AppTheme.statusOk),
-                  title: Text(
-                    '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text(
-                    '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}',
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
-        );
-      },
+          ),
+      ],
     );
   }
 }

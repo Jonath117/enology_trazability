@@ -336,4 +336,122 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
       );
     });
   }
+
+  @override
+  Stream<List<MaturitySample>> watchMaturitySamples() {
+    final query = _db.select(_db.muestreosMadurez).join([
+      innerJoin(
+        _db.proveedoresParcelas,
+        _db.proveedoresParcelas.id.equalsExp(
+          _db.muestreosMadurez.proveedorParcelaId,
+        ),
+      ),
+    ])
+      ..where(_db.muestreosMadurez.isDeleted.equals(false))
+      ..orderBy([OrderingTerm.desc(_db.muestreosMadurez.fechaMuestreo)]);
+
+    return query.watch().map(
+          (rows) => rows.map((row) {
+            final m = row.readTable(_db.muestreosMadurez);
+            final p = row.readTable(_db.proveedoresParcelas);
+            return MaturitySample(
+              id: m.id,
+              proveedorParcelaId: m.proveedorParcelaId,
+              codigoParcela: p.codigoParcela,
+              usuarioId: m.usuarioId,
+              fechaMuestreo: m.fechaMuestreo,
+              variedadUva: m.variedadUva,
+              gradosBrix: m.gradosBrix,
+              ph: m.ph,
+              acidezTotalGl: m.acidezTotalGl,
+              estadoSanitario: m.estadoSanitario,
+              autorizadoCosecha: m.autorizadoCosecha,
+              observaciones: m.observaciones,
+            );
+          }).toList(),
+        );
+  }
+
+  @override
+  Future<void> recordMaturitySample({
+    required ParcelaOption parcela,
+    required String userId,
+    required double brix,
+    required double ph,
+    required double acidezTotalGl,
+    required String estadoSanitario,
+    required bool autorizadoCosecha,
+    String? observaciones,
+  }) async {
+    final id = uuidGenerator.v4();
+    final now = DateTime.now().toUtc();
+    final obsTrimmed = observaciones?.trim();
+
+    await _db.transaction(() async {
+      await _db.into(_db.muestreosMadurez).insert(
+            MuestreosMadurezCompanion.insert(
+              id: id,
+              createdAt: now,
+              updatedAt: now,
+              proveedorParcelaId: parcela.id,
+              usuarioId: userId,
+              fechaMuestreo: now,
+              variedadUva: parcela.variedadPrincipal,
+              gradosBrix: brix,
+              ph: ph,
+              acidezTotalGl: acidezTotalGl,
+              estadoSanitario: estadoSanitario.trim(),
+              autorizadoCosecha: Value(autorizadoCosecha),
+              observaciones: Value(
+                obsTrimmed == null || obsTrimmed.isEmpty ? null : obsTrimmed,
+              ),
+            ),
+          );
+
+      await enqueueOutbox(
+        _db,
+        entidadNombre: 'muestreos_madurez',
+        entidadId: id,
+        operacion: 'CREATE',
+        payload: {
+          'id': id,
+          'proveedor_parcela_id': parcela.id,
+          'grados_brix': brix,
+          'ph': ph,
+          'acidez_total_gl': acidezTotalGl,
+          'autorizado_cosecha': autorizadoCosecha,
+        },
+      );
+    });
+  }
+
+  @override
+  Future<void> setHarvestAuthorization({
+    required String sampleId,
+    required bool authorized,
+  }) async {
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      await (_db.update(_db.muestreosMadurez)
+            ..where((t) => t.id.equals(sampleId)))
+          .write(
+        MuestreosMadurezCompanion(
+          autorizadoCosecha: Value(authorized),
+          syncStatus: const Value('PENDING'),
+          updatedAt: Value(now),
+        ),
+      );
+      await enqueueOutbox(
+        _db,
+        entidadNombre: 'muestreos_madurez',
+        entidadId: sampleId,
+        operacion: 'UPDATE',
+        payload: {
+          'id': sampleId,
+          'autorizado_cosecha': authorized,
+          'updated_at': now.toIso8601String(),
+        },
+      );
+    });
+  }
 }

@@ -64,5 +64,28 @@ void main() {
     expect(outbox.any((o) => o.entidadNombre == 'pesadas_recepcion' && o.operacion == 'CREATE'), isTrue);
     expect(outbox.any((o) => o.entidadNombre == 'lotes_vino' && o.operacion == 'CREATE'), isTrue);
     expect(outbox.any((o) => o.entidadNombre == 'recipientes' && o.operacion == 'UPDATE'), isTrue);
+
+    await repo.recordMaturitySample(
+      parcela: tannat,
+      userId: DemoSeedService.operarioId,
+      brix: 23.2,
+      ph: 3.44,
+      acidezTotalGl: 6.2,
+      estadoSanitario: 'Sano',
+      autorizadoCosecha: false,
+      observaciones: 'Muestreo campo',
+    );
+
+    var samples = await repo.watchMaturitySamples().first;
+    final createdSample = samples.firstWhere((s) => s.observaciones == 'Muestreo campo');
+    expect(createdSample.autorizadoCosecha, isFalse);
+
+    await repo.setHarvestAuthorization(sampleId: createdSample.id, authorized: true);
+    samples = await repo.watchMaturitySamples().first;
+    expect(samples.firstWhere((s) => s.id == createdSample.id).autorizadoCosecha, isTrue);
+
+    final outboxAfter = await db.select(db.syncOutbox).get();
+    expect(outboxAfter.any((o) => o.entidadNombre == 'muestreos_madurez' && o.operacion == 'CREATE'), isTrue);
+    expect(outboxAfter.any((o) => o.entidadNombre == 'muestreos_madurez' && o.operacion == 'UPDATE'), isTrue);
   });
 }

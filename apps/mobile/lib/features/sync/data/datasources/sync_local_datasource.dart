@@ -41,6 +41,7 @@ class SyncLocalDatasource {
     'parametros_fermentacion',
     'recipientes',
     'proveedores_parcelas',
+    'muestreos_madurez',
     'lotes_vino',
     'recepciones_uva',
     'pesadas_recepcion',
@@ -216,6 +217,29 @@ class SyncLocalDatasource {
           };
         }
         break;
+      case 'muestreos_madurez':
+        final r = await (_db.select(_db.muestreosMadurez)
+              ..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+        if (r != null) {
+          rowMap = {
+            'id': r.id,
+            'created_at': r.createdAt.toUtc().toIso8601String(),
+            'updated_at': r.updatedAt.toUtc().toIso8601String(),
+            'is_deleted': r.isDeleted,
+            'proveedor_parcela_id': r.proveedorParcelaId,
+            'usuario_id': r.usuarioId,
+            'fecha_muestreo': r.fechaMuestreo.toUtc().toIso8601String(),
+            'variedad_uva': r.variedadUva,
+            'grados_brix': r.gradosBrix,
+            'ph': r.ph,
+            'acidez_total_gl': r.acidezTotalGl,
+            'estado_sanitario': r.estadoSanitario,
+            'autorizado_cosecha': r.autorizadoCosecha,
+            'observaciones': r.observaciones,
+          };
+        }
+        break;
       case 'lotes_vino':
         final r = await (_db.select(_db.lotesVino)..where((t) => t.id.equals(id)))
             .getSingleOrNull();
@@ -369,6 +393,13 @@ class SyncLocalDatasource {
               const ProveedoresParcelasCompanion(syncStatus: Value('SYNCED')),
             );
         break;
+      case 'muestreos_madurez':
+        await (_db.update(_db.muestreosMadurez)
+              ..where((t) => t.id.equals(id)))
+            .write(
+              const MuestreosMadurezCompanion(syncStatus: Value('SYNCED')),
+            );
+        break;
       case 'lotes_vino':
         await (_db.update(_db.lotesVino)..where((t) => t.id.equals(id)))
             .write(const LotesVinoCompanion(syncStatus: Value('SYNCED')));
@@ -481,6 +512,28 @@ class SyncLocalDatasource {
                 codigoParcela: j['codigo_parcela'].toString(),
                 ubicacionVinedo: j['ubicacion_vinedo'].toString(),
                 variedadPrincipal: j['variedad_principal'].toString(),
+              ),
+            );
+        break;
+      case 'muestreos_madurez':
+        await _db.into(_db.muestreosMadurez).insertOnConflictUpdate(
+              MuestreosMadurezCompanion.insert(
+                id: id,
+                syncStatus: const Value('SYNCED'),
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isDeleted: Value(isDeleted),
+                proveedorParcelaId: j['proveedor_parcela_id'].toString(),
+                usuarioId: j['usuario_id'].toString(),
+                fechaMuestreo: _parseDate(j['fecha_muestreo']) ?? createdAt,
+                variedadUva: j['variedad_uva'].toString(),
+                gradosBrix: (j['grados_brix'] as num).toDouble(),
+                ph: (j['ph'] as num).toDouble(),
+                acidezTotalGl: (j['acidez_total_gl'] as num).toDouble(),
+                estadoSanitario: j['estado_sanitario'].toString(),
+                autorizadoCosecha:
+                    Value(j['autorizado_cosecha'] as bool? ?? false),
+                observaciones: Value(j['observaciones']?.toString()),
               ),
             );
         break;

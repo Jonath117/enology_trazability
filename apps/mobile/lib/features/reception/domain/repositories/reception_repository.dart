@@ -34,4 +34,22 @@ abstract interface class ReceptionRepository {
     required double acidez,
     required double mostoLitros,
   });
+
+  Stream<List<MaturitySample>> watchMaturitySamples();
+
+  Future<void> recordMaturitySample({
+    required ParcelaOption parcela,
+    required String userId,
+    required double brix,
+    required double ph,
+    required double acidezTotalGl,
+    required String estadoSanitario,
+    required bool autorizadoCosecha,
+    String? observaciones,
+  });
+
+  Future<void> setHarvestAuthorization({
+    required String sampleId,
+    required bool authorized,
+  });
 }

@@ -52,12 +52,17 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: selectedParcela.id,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Proveedor / Parcela'),
                   items: parcelas
                       .map(
                         (p) => DropdownMenuItem(
                           value: p.id,
-                          child: Text('${p.codigoParcela} (${p.variedadPrincipal})'),
+                          child: Text(
+                            '${p.codigoParcela} (${p.variedadPrincipal})',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),
@@ -70,15 +75,24 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: tipoContenedor,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Perfil de Contenedor'),
                   items: const [
                     DropdownMenuItem(
                       value: 'CAJA_ESTANDAR',
-                      child: Text('2 Cajas Plásticas (2.70 kg)'),
+                      child: Text(
+                        '2 Cajas Plásticas (2.70 kg)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'TACHO_TRASVASE',
-                      child: Text('Tacho de Trasvase (~8.00 kg)'),
+                      child: Text(
+                        'Tacho de Trasvase (~8.00 kg)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                   ],
                   onChanged: (v) {
@@ -91,15 +105,24 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: modoPesaje,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Modo de Balanza'),
                   items: const [
                     DropdownMenuItem(
                       value: 'BALANZA_TARADA_NETO',
-                      child: Text('Balanza Tarada (Ingresa Neto)'),
+                      child: Text(
+                        'Balanza Tarada (Ingresa Neto)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'PESO_BRUTO_MENOS_TARA',
-                      child: Text('Peso Bruto menos Tara'),
+                      child: Text(
+                        'Peso Bruto menos Tara',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                   ],
                   onChanged: (v) => setModal(() => modoPesaje = v!),
@@ -326,12 +349,17 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: selectedVessel.id,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Tanque / Recipiente'),
                   items: vessels
                       .map(
                         (v) => DropdownMenuItem(
                           value: v.id,
-                          child: Text('${v.codigoRecipiente} (${v.capacidadLitros.toStringAsFixed(0)} L)'),
+                          child: Text(
+                            '${v.codigoRecipiente} (${v.capacidadLitros.toStringAsFixed(0)} L)',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),
@@ -342,12 +370,17 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: selectedProfile.id,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Perfil de Fermentación'),
                   items: profiles
                       .map(
                         (p) => DropdownMenuItem(
                           value: p.id,
-                          child: Text(p.nombrePerfil),
+                          child: Text(
+                            p.nombrePerfil,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),

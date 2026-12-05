@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' hide Column;
 import 'package:enology_mobile/core/database/app_database.dart';
 import 'package:enology_mobile/core/providers/database_provider.dart';
@@ -230,6 +232,7 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
                   children: [
                     DropdownButtonFormField<String>(
                       initialValue: selectedLot.id,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Lote de Vino en Control',
                         prefixIcon: Icon(Icons.wine_bar),
@@ -240,6 +243,8 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
                               value: l.id,
                               child: Text(
                                 '${l.codigoLote} • ${l.variedadUva} (${l.volumenActualLitros.toStringAsFixed(0)} L)',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
                               ),
                             ),
                           )
@@ -463,6 +468,17 @@ class _BivariateChartCard extends StatelessWidget {
       tempSpots.add(FlSpot(i.toDouble(), tempToY(readings[i].temperaturaC)));
     }
 
+    final sameDay = readings.length > 1 &&
+        readings.every((r) {
+          final first = readings.first.fechaMedicion.toLocal();
+          final current = r.fechaMedicion.toLocal();
+          return first.year == current.year &&
+              first.month == current.month &&
+              first.day == current.day;
+        });
+    final step = readings.length <= 6 ? 1 : 2;
+    final dotRadius = readings.length > 10 ? 3.0 : 4.0;
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
@@ -474,124 +490,244 @@ class _BivariateChartCard extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             const SizedBox(height: 6),
-            const Row(
+            Wrap(
+              spacing: 14,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Icon(Icons.circle, size: 10, color: AppTheme.winePrimary),
-                SizedBox(width: 4),
-                Text('Densidad (g/L)', style: TextStyle(fontSize: 12)),
-                SizedBox(width: 14),
-                Icon(Icons.circle, size: 10, color: AppTheme.statusWarning),
-                SizedBox(width: 4),
-                Text('Temperatura (°C)', style: TextStyle(fontSize: 12)),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 10, color: AppTheme.winePrimary),
+                    SizedBox(width: 4),
+                    Text('Densidad (g/L)', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.circle, size: 10, color: AppTheme.statusWarning),
+                    SizedBox(width: 4),
+                    Text('Temperatura (°C)', style: TextStyle(fontSize: 12)),
+                  ],
+                ),
+                if (sameDay)
+                  Text(
+                    'Fecha: ${DateFormat('dd/MM/yyyy').format(readings.first.fechaMedicion.toLocal())}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.winePrimary,
+                    ),
+                  ),
               ],
             ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 220,
-              child: readings.isEmpty
-                  ? const Center(child: Text('Sin mediciones para graficar.'))
-                  : LineChart(
-                      LineChartData(
-                        minY: 985,
-                        maxY: 1150,
-                        gridData: const FlGridData(show: true),
-                        extraLinesData: ExtraLinesData(
-                          horizontalLines: [
-                            HorizontalLine(
-                              y: tempToY(profile.tempMaxC),
-                              color: AppTheme.statusCritical.withValues(alpha: 0.6),
-                              strokeWidth: 1.5,
-                              dashArray: [6, 4],
-                              label: HorizontalLineLabel(
-                                show: true,
-                                labelResolver: (_) =>
-                                    'T. Máx ${profile.tempMaxC.toStringAsFixed(0)}°C',
+            if (readings.length > 6) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Desliza horizontalmente para ver todas las lecturas',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 11,
+                      color: Colors.black54,
+                    ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (readings.isEmpty)
+              const SizedBox(
+                height: 220,
+                child: Center(child: Text('Sin mediciones para graficar.')),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final chartWidth = readings.length <= 6
+                      ? constraints.maxWidth
+                      : math.max(constraints.maxWidth, readings.length * 46.0);
+
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: SizedBox(
+                        width: chartWidth,
+                        height: 220,
+                        child: LineChart(
+                          LineChartData(
+                            minY: 985,
+                            maxY: 1150,
+                            gridData: const FlGridData(show: true),
+                            lineTouchData: LineTouchData(
+                              touchTooltipData: LineTouchTooltipData(
+                                getTooltipColor: (_) => Colors.black87,
+                                getTooltipItems: (touchedSpots) {
+                                  return touchedSpots.map((spot) {
+                                    final idx = spot.spotIndex;
+                                    if (idx < 0 || idx >= readings.length) {
+                                      return null;
+                                    }
+                                    final r = readings[idx];
+                                    if (spot.barIndex == 0) {
+                                      return LineTooltipItem(
+                                        '${DateFormat('dd/MM HH:mm').format(r.fechaMedicion.toLocal())}\nD: ${r.densidadGl.toStringAsFixed(1)} g/L',
+                                        const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      );
+                                    }
+                                    return LineTooltipItem(
+                                      'T: ${r.temperaturaC.toStringAsFixed(1)} °C',
+                                      const TextStyle(
+                                        color: Colors.orangeAccent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    );
+                                  }).toList();
+                                },
                               ),
                             ),
-                            HorizontalLine(
-                              y: tempToY(profile.tempMinC),
-                              color: Colors.blueGrey.withValues(alpha: 0.6),
-                              strokeWidth: 1.5,
-                              dashArray: [6, 4],
+                            extraLinesData: ExtraLinesData(
+                              horizontalLines: [
+                                HorizontalLine(
+                                  y: tempToY(profile.tempMaxC),
+                                  color: AppTheme.statusCritical.withValues(alpha: 0.6),
+                                  strokeWidth: 1.5,
+                                  dashArray: [6, 4],
+                                  label: HorizontalLineLabel(
+                                    show: true,
+                                    alignment: Alignment.topLeft,
+                                    labelResolver: (_) =>
+                                        'T. Máx ${profile.tempMaxC.toStringAsFixed(0)}°C',
+                                  ),
+                                ),
+                                HorizontalLine(
+                                  y: tempToY(profile.tempMinC),
+                                  color: Colors.blueGrey.withValues(alpha: 0.6),
+                                  strokeWidth: 1.5,
+                                  dashArray: [6, 4],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        titlesData: FlTitlesData(
-                          topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 44,
-                              interval: 30,
-                              getTitlesWidget: (val, meta) => SideTitleWidget(
-                                meta: meta,
-                                child: Text(
-                                  val.toInt().toString(),
-                                  style: const TextStyle(fontSize: 10),
+                            titlesData: FlTitlesData(
+                              topTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false),
+                              ),
+                              leftTitles: AxisTitles(
+                                sideTitles: SideTitles(
+                                  showTitles: true,
+                                  reservedSize: 44,
+                                  interval: 30,
+                                  getTitlesWidget: (val, meta) {
+                                    if ((val != meta.min && (val - meta.min).abs() < 12) ||
+                                        (val != meta.max && (meta.max - val).abs() < 12)) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return SideTitleWidget(
+                                      meta: meta,
+                                      child: Text(
+                                        val.toInt().toString(),
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              rightTitles: AxisTitles(
+                                sideTitles: SideTitles(
+                                  showTitles: true,
+                                  reservedSize: 38,
+                                  interval: 30,
+                                  getTitlesWidget: (val, meta) {
+                                    if ((val != meta.min && (val - meta.min).abs() < 12) ||
+                                        (val != meta.max && (meta.max - val).abs() < 12)) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return SideTitleWidget(
+                                      meta: meta,
+                                      child: Text(
+                                        '${yToTemp(val).toStringAsFixed(0)}°',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: AppTheme.statusWarning,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              bottomTitles: AxisTitles(
+                                sideTitles: SideTitles(
+                                  showTitles: true,
+                                  reservedSize: 28,
+                                  interval: 1,
+                                  getTitlesWidget: (val, meta) {
+                                    final idx = val.toInt();
+                                    if (idx < 0 || idx >= readings.length) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final isVisible = idx == 0 ||
+                                        idx == readings.length - 1 ||
+                                        (idx % step == 0 &&
+                                            (readings.length - 1 - idx) >= step);
+                                    if (!isVisible) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    final dt = readings[idx].fechaMedicion.toLocal();
+                                    return SideTitleWidget(
+                                      meta: meta,
+                                      child: Text(
+                                        DateFormat(sameDay ? 'HH:mm' : 'dd/MM').format(dt),
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ),
                             ),
-                          ),
-                          rightTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              reservedSize: 38,
-                              interval: 30,
-                              getTitlesWidget: (val, meta) => SideTitleWidget(
-                                meta: meta,
-                                child: Text(
-                                  '${yToTemp(val).toStringAsFixed(0)}°',
-                                  style: const TextStyle(
-                                    fontSize: 10,
-                                    color: AppTheme.statusWarning,
+                            lineBarsData: [
+                              LineChartBarData(
+                                spots: densitySpots,
+                                isCurved: true,
+                                color: AppTheme.winePrimary,
+                                barWidth: 3,
+                                dotData: FlDotData(
+                                  show: true,
+                                  getDotPainter: (spot, percent, barData, index) =>
+                                      FlDotCirclePainter(
+                                    radius: dotRadius,
+                                    color: barData.color ?? AppTheme.winePrimary,
+                                    strokeWidth: 1.0,
+                                    strokeColor: Colors.white,
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              interval: 1,
-                              getTitlesWidget: (val, meta) {
-                                final idx = val.toInt();
-                                if (idx < 0 || idx >= readings.length) {
-                                  return const SizedBox.shrink();
-                                }
-                                return SideTitleWidget(
-                                  meta: meta,
-                                  child: Text(
-                                    DateFormat('dd/MM').format(
-                                      readings[idx].fechaMedicion.toLocal(),
-                                    ),
-                                    style: const TextStyle(fontSize: 10),
+                              LineChartBarData(
+                                spots: tempSpots,
+                                isCurved: true,
+                                color: AppTheme.statusWarning,
+                                barWidth: 3,
+                                dotData: FlDotData(
+                                  show: true,
+                                  getDotPainter: (spot, percent, barData, index) =>
+                                      FlDotCirclePainter(
+                                    radius: dotRadius,
+                                    color: barData.color ?? AppTheme.statusWarning,
+                                    strokeWidth: 1.0,
+                                    strokeColor: Colors.white,
                                   ),
-                                );
-                              },
-                            ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        lineBarsData: [
-                          LineChartBarData(
-                            spots: densitySpots,
-                            isCurved: true,
-                            color: AppTheme.winePrimary,
-                            barWidth: 3,
-                            dotData: const FlDotData(show: true),
-                          ),
-                          LineChartBarData(
-                            spots: tempSpots,
-                            isCurved: true,
-                            color: AppTheme.statusWarning,
-                            barWidth: 3,
-                            dotData: const FlDotData(show: true),
-                          ),
-                        ],
                       ),
                     ),
-            ),
+                  );
+                },
+              ),
           ],
         ),
       ),

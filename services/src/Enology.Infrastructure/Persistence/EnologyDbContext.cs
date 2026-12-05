@@ -13,6 +13,11 @@ public sealed class EnologyDbContext(DbContextOptions<EnologyDbContext> options)
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<ParametroFermentacion> ParametrosFermentacion => Set<ParametroFermentacion>();
     public DbSet<Recipiente> Recipientes => Set<Recipiente>();
+    public DbSet<ProveedorParcela> ProveedoresParcelas => Set<ProveedorParcela>();
+    public DbSet<MuestreoMadurez> MuestreosMadurez => Set<MuestreoMadurez>();
+    public DbSet<LoteVino> LotesVino => Set<LoteVino>();
+    public DbSet<RecepcionUva> RecepcionesUva => Set<RecepcionUva>();
+    public DbSet<PesadaRecepcion> PesadasRecepcion => Set<PesadaRecepcion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

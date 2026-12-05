@@ -18,12 +18,13 @@ public sealed class PostgresSyncProcessor(
         ["parametros_fermentacion"] = 1,
         ["recipientes"] = 2,
         ["proveedores_parcelas"] = 3,
-        ["lotes_vino"] = 4,
-        ["recepciones_uva"] = 5,
-        ["pesadas_recepcion"] = 6,
-        ["mediciones_fermentacion"] = 7,
-        ["alertas_operativas"] = 8,
-        ["usuarios"] = 9
+        ["muestreos_madurez"] = 4,
+        ["lotes_vino"] = 5,
+        ["recepciones_uva"] = 6,
+        ["pesadas_recepcion"] = 7,
+        ["mediciones_fermentacion"] = 8,
+        ["alertas_operativas"] = 9,
+        ["usuarios"] = 10
     };
 
     private static readonly (string Table, string SelectSql)[] PullTables =
@@ -61,6 +62,16 @@ public sealed class PostgresSyncProcessor(
             SELECT id, sync_status, created_at, updated_at, is_deleted,
                    nombre_proveedor, codigo_parcela, ubicacion_vinedo, variedad_principal
             FROM proveedores_parcelas
+            """
+        ),
+        (
+            "muestreos_madurez",
+            """
+            SELECT id, sync_status, created_at, updated_at, is_deleted,
+                   proveedor_parcela_id, usuario_id, fecha_muestreo, variedad_uva,
+                   grados_brix, ph, acidez_total_gl, estado_sanitario,
+                   autorizado_cosecha, observaciones
+            FROM muestreos_madurez
             """
         ),
         (
@@ -288,6 +299,15 @@ public sealed class PostgresSyncProcessor(
             return ("SYNC_FORBIDDEN_ROLE", "Solo ENOLOGO_JEFE puede crear recipientes.");
         }
 
+        if (item.EntityName == "muestreos_madurez" && !isChief)
+        {
+            var autorizado = ReadBool(item.Payload, "autorizado_cosecha") ?? false;
+            if (autorizado)
+            {
+                return ("SYNC_FORBIDDEN_HARVEST_AUTH", "Solo ENOLOGO_JEFE puede autorizar la cosecha en muestreos de madurez.");
+            }
+        }
+
         return null;
     }
 
@@ -329,6 +349,10 @@ public sealed class PostgresSyncProcessor(
 
             case "proveedores_parcelas":
                 await UpsertProveedorParcelaAsync(conn, tx, item.EntityId, p, createdAt, updatedAt, isDeleted, cancellationToken);
+                break;
+
+            case "muestreos_madurez":
+                await UpsertMuestreoMadurezAsync(conn, tx, item.EntityId, p, createdAt, updatedAt, isDeleted, actorUserId, cancellationToken);
                 break;
 
             case "lotes_vino":
@@ -536,6 +560,63 @@ public sealed class PostgresSyncProcessor(
         cmd.Parameters.AddWithValue("codigo_parcela", RequireString(p, "codigo_parcela"));
         cmd.Parameters.AddWithValue("ubicacion_vinedo", RequireString(p, "ubicacion_vinedo"));
         cmd.Parameters.AddWithValue("variedad_principal", RequireString(p, "variedad_principal"));
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    private static async Task UpsertMuestreoMadurezAsync(
+        NpgsqlConnection conn,
+        NpgsqlTransaction tx,
+        Guid id,
+        JsonElement p,
+        DateTimeOffset createdAt,
+        DateTimeOffset updatedAt,
+        bool isDeleted,
+        Guid actorUserId,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+            INSERT INTO muestreos_madurez (
+                id, sync_status, created_at, updated_at, is_deleted,
+                proveedor_parcela_id, usuario_id, fecha_muestreo, variedad_uva,
+                grados_brix, ph, acidez_total_gl, estado_sanitario,
+                autorizado_cosecha, observaciones
+            ) VALUES (
+                @id, 'SYNCED', @created_at, @updated_at, @is_deleted,
+                @proveedor_parcela_id, @usuario_id, @fecha_muestreo, @variedad_uva,
+                @grados_brix, @ph, @acidez_total_gl, @estado_sanitario,
+                @autorizado_cosecha, @observaciones
+            )
+            ON CONFLICT (id) DO UPDATE SET
+                sync_status = 'SYNCED',
+                updated_at = EXCLUDED.updated_at,
+                is_deleted = EXCLUDED.is_deleted,
+                grados_brix = EXCLUDED.grados_brix,
+                ph = EXCLUDED.ph,
+                acidez_total_gl = EXCLUDED.acidez_total_gl,
+                estado_sanitario = EXCLUDED.estado_sanitario,
+                autorizado_cosecha = EXCLUDED.autorizado_cosecha,
+                observaciones = EXCLUDED.observaciones
+            WHERE muestreos_madurez.updated_at <= EXCLUDED.updated_at;
+            """;
+
+        await using var cmd = new NpgsqlCommand(sql, conn, tx);
+        cmd.Parameters.AddWithValue("id", id);
+        cmd.Parameters.Add(new NpgsqlParameter("created_at", NpgsqlDbType.TimestampTz) { Value = createdAt });
+        cmd.Parameters.Add(new NpgsqlParameter("updated_at", NpgsqlDbType.TimestampTz) { Value = updatedAt });
+        cmd.Parameters.AddWithValue("is_deleted", isDeleted);
+        cmd.Parameters.AddWithValue("proveedor_parcela_id", RequireGuid(p, "proveedor_parcela_id"));
+        cmd.Parameters.AddWithValue("usuario_id", ReadGuid(p, "usuario_id") ?? actorUserId);
+        cmd.Parameters.Add(new NpgsqlParameter("fecha_muestreo", NpgsqlDbType.TimestampTz)
+        {
+            Value = ReadDateTimeOffset(p, "fecha_muestreo") ?? createdAt
+        });
+        cmd.Parameters.AddWithValue("variedad_uva", RequireString(p, "variedad_uva"));
+        cmd.Parameters.AddWithValue("grados_brix", RequireDecimal(p, "grados_brix"));
+        cmd.Parameters.AddWithValue("ph", RequireDecimal(p, "ph"));
+        cmd.Parameters.AddWithValue("acidez_total_gl", RequireDecimal(p, "acidez_total_gl"));
+        cmd.Parameters.AddWithValue("estado_sanitario", RequireString(p, "estado_sanitario"));
+        cmd.Parameters.AddWithValue("autorizado_cosecha", ReadBool(p, "autorizado_cosecha") ?? false);
+        cmd.Parameters.AddWithValue("observaciones", (object?)ReadOptionalString(p, "observaciones") ?? DBNull.Value);
         await cmd.ExecuteNonQueryAsync(cancellationToken);
     }
 

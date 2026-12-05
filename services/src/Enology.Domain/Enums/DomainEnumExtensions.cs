@@ -121,4 +121,70 @@ public static class DomainEnumExtensions
         "MANTENIMIENTO" => EstadoRecipiente.Mantenimiento,
         _ => throw new DomainException("RECIPIENTE_ESTADO_INVALIDO", $"Valor de estado de recipiente inválido: '{value}'.")
     };
+
+    public static string ToDatabaseValue(this ModoPesajeBalanza modo) => modo switch
+    {
+        ModoPesajeBalanza.BalanzaTaradaNeto => "BALANZA_TARADA_NETO",
+        ModoPesajeBalanza.PesoBrutoMenosTara => "PESO_BRUTO_MENOS_TARA",
+        _ => throw new DomainException("RECEPCION_MODO_PESAJE_INVALIDO", $"Modo de pesaje no reconocido: {modo}.")
+    };
+
+    public static ModoPesajeBalanza ParseModoPesajeBalanza(string value) => value switch
+    {
+        "BALANZA_TARADA_NETO" => ModoPesajeBalanza.BalanzaTaradaNeto,
+        "PESO_BRUTO_MENOS_TARA" => ModoPesajeBalanza.PesoBrutoMenosTara,
+        _ => throw new DomainException("RECEPCION_MODO_PESAJE_INVALIDO", $"Valor de modo de pesaje inválido: '{value}'.")
+    };
+
+    public static string ToDatabaseValue(this TipoContenedorPesaje tipo) => tipo switch
+    {
+        TipoContenedorPesaje.CajaEstandar => "CAJA_ESTANDAR",
+        TipoContenedorPesaje.TachoTrasvase => "TACHO_TRASVASE",
+        TipoContenedorPesaje.Otro => "OTRO",
+        _ => throw new DomainException("RECEPCION_CONTENEDOR_INVALIDO", $"Tipo de contenedor no reconocido: {tipo}.")
+    };
+
+    public static TipoContenedorPesaje ParseTipoContenedorPesaje(string value) => value switch
+    {
+        "CAJA_ESTANDAR" => TipoContenedorPesaje.CajaEstandar,
+        "TACHO_TRASVASE" => TipoContenedorPesaje.TachoTrasvase,
+        "OTRO" => TipoContenedorPesaje.Otro,
+        _ => throw new DomainException("RECEPCION_CONTENEDOR_INVALIDO", $"Valor de tipo de contenedor inválido: '{value}'.")
+    };
+
+    public static string ToDatabaseValue(this EstadoRecepcion estado) => estado switch
+    {
+        EstadoRecepcion.EnPesaje => "EN_PESAJE",
+        EstadoRecepcion.Cerrada => "CERRADA",
+        _ => throw new DomainException("RECEPCION_ESTADO_INVALIDO", $"Estado de recepción no reconocido: {estado}.")
+    };
+
+    public static EstadoRecepcion ParseEstadoRecepcion(string value) => value switch
+    {
+        "EN_PESAJE" => EstadoRecepcion.EnPesaje,
+        "CERRADA" => EstadoRecepcion.Cerrada,
+        _ => throw new DomainException("RECEPCION_ESTADO_INVALIDO", $"Valor de estado de recepción inválido: '{value}'.")
+    };
+
+    public static string ToDatabaseValue(this EtapaEnologica etapa) => etapa switch
+    {
+        EtapaEnologica.Recepcion => "RECEPCION",
+        EtapaEnologica.Prefermentacion => "PREFERMENTACION",
+        EtapaEnologica.Fermentacion => "FERMENTACION",
+        EtapaEnologica.Clarificacion => "CLARIFICACION",
+        EtapaEnologica.Crianza => "CRIANZA",
+        EtapaEnologica.Embotellado => "EMBOTELLADO",
+        _ => throw new DomainException("LOTE_ETAPA_INVALIDA", $"Etapa enológica no reconocida: {etapa}.")
+    };
+
+    public static EtapaEnologica ParseEtapaEnologica(string value) => value switch
+    {
+        "RECEPCION" => EtapaEnologica.Recepcion,
+        "PREFERMENTACION" => EtapaEnologica.Prefermentacion,
+        "FERMENTACION" => EtapaEnologica.Fermentacion,
+        "CLARIFICACION" => EtapaEnologica.Clarificacion,
+        "CRIANZA" => EtapaEnologica.Crianza,
+        "EMBOTELLADO" => EtapaEnologica.Embotellado,
+        _ => throw new DomainException("LOTE_ETAPA_INVALIDA", $"Valor de etapa enológica inválido: '{value}'.")
+    };
 }

@@ -14,6 +14,12 @@ public sealed class RecipienteRepository(EnologyDbContext dbContext) : IRecipien
             .ToListAsync(cancellationToken);
     }
 
+    public Task<Recipiente?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return dbContext.Recipientes
+            .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
+    }
+
     public Task<bool> ExistsByCodigoAsync(string codigoRecipiente, CancellationToken cancellationToken = default)
     {
         var normalized = codigoRecipiente.Trim();

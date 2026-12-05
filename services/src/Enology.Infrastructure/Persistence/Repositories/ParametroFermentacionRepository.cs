@@ -15,6 +15,12 @@ public sealed class ParametroFermentacionRepository(EnologyDbContext dbContext)
             .ToListAsync(cancellationToken);
     }
 
+    public Task<ParametroFermentacion?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return dbContext.ParametrosFermentacion
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+    }
+
     public Task<bool> ExistsByNombreAsync(string nombrePerfil, CancellationToken cancellationToken = default)
     {
         var normalized = nombrePerfil.Trim();

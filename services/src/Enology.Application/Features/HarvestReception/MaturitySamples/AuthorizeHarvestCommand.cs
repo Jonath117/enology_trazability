@@ -1,0 +1,37 @@
+using Enology.Application.Common.Exceptions;
+using Enology.Application.Common.Interfaces;
+using FluentValidation;
+using MediatR;
+
+namespace Enology.Application.Features.HarvestReception.MaturitySamples;
+
+public sealed record AuthorizeHarvestCommand(
+    Guid SampleId,
+    bool Autorizado) : IRequest<MaturitySampleDto>;
+
+public sealed class AuthorizeHarvestCommandValidator : AbstractValidator<AuthorizeHarvestCommand>
+{
+    public AuthorizeHarvestCommandValidator()
+    {
+        RuleFor(x => x.SampleId).NotEmpty();
+    }
+}
+
+public sealed class AuthorizeHarvestCommandHandler(IMuestreoMadurezRepository repository)
+    : IRequestHandler<AuthorizeHarvestCommand, MaturitySampleDto>
+{
+    public async Task<MaturitySampleDto> Handle(
+        AuthorizeHarvestCommand request,
+        CancellationToken cancellationToken)
+    {
+        var sample = await repository.GetByIdAsync(request.SampleId, cancellationToken)
+            ?? throw new NotFoundException(
+                "MUESTREO_NO_ENCONTRADO",
+                $"No se encontró el muestreo '{request.SampleId}'.");
+
+        sample.AutorizarCosecha(request.Autorizado);
+        await repository.SaveChangesAsync(cancellationToken);
+
+        return MaturitySampleDto.FromEntity(sample);
+    }
+}

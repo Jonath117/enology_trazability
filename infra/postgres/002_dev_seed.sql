@@ -189,6 +189,43 @@ VALUES
     )
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO muestreos_madurez (
+    id,
+    sync_status,
+    created_at,
+    updated_at,
+    is_deleted,
+    proveedor_parcela_id,
+    usuario_id,
+    fecha_muestreo,
+    variedad_uva,
+    grados_brix,
+    ph,
+    acidez_total_gl,
+    estado_sanitario,
+    autorizado_cosecha,
+    observaciones
+)
+VALUES
+    (
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa001',
+        'SYNCED',
+        NOW() - INTERVAL '5 days',
+        NOW() - INTERVAL '5 days',
+        FALSE,
+        '22222222-2222-4222-8222-222222222201',
+        '11111111-1111-4111-8111-111111111111',
+        NOW() - INTERVAL '5 days',
+        'Tannat',
+        23.80,
+        3.45,
+        6.10,
+        'Óptimo — Sin botritis',
+        TRUE,
+        'Madurez fenólica completa en parcela alta'
+    )
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO lotes_vino (
     id,
     sync_status,

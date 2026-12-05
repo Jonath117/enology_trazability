@@ -75,6 +75,9 @@ public sealed class CatalogsHandlersTests
         public Task<IReadOnlyList<Recipiente>> ListAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<Recipiente>>(_items);
 
+        public Task<Recipiente?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_items.FirstOrDefault(r => r.Id == id));
+
         public Task<bool> ExistsByCodigoAsync(string codigoRecipiente, CancellationToken cancellationToken = default)
             => Task.FromResult(_items.Any(r =>
                 string.Equals(r.CodigoRecipiente, codigoRecipiente.Trim(), StringComparison.OrdinalIgnoreCase)));
@@ -94,6 +97,9 @@ public sealed class CatalogsHandlersTests
 
         public Task<IReadOnlyList<ParametroFermentacion>> ListAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<ParametroFermentacion>>(_items);
+
+        public Task<ParametroFermentacion?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+            => Task.FromResult(_items.FirstOrDefault(p => p.Id == id));
 
         public Task<bool> ExistsByNombreAsync(string nombrePerfil, CancellationToken cancellationToken = default)
             => Task.FromResult(_items.Any(p =>

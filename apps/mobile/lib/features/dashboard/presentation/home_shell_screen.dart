@@ -1,9 +1,8 @@
-import 'package:drift/drift.dart' hide Column;
-import 'package:enology_mobile/core/database/app_database.dart';
-import 'package:enology_mobile/core/providers/database_provider.dart';
 import 'package:enology_mobile/core/theme/app_theme.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/catalogs/presentation/catalogs_screen.dart';
+import 'package:enology_mobile/features/dashboard/domain/entities/dashboard_models.dart';
+import 'package:enology_mobile/features/dashboard/presentation/viewmodels/dashboard_viewmodel.dart';
 import 'package:enology_mobile/features/fermentation/presentation/fermentation_screen.dart';
 import 'package:enology_mobile/features/reception/presentation/reception_screen.dart';
 import 'package:enology_mobile/features/sync/presentation/viewmodels/sync_viewmodel.dart';
@@ -77,8 +76,13 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
                     : AppTheme.statusOk,
               ),
               label: Text(
-                auth.isOfflineMode ? 'Offline ($pendingCount)' : 'Online ($pendingCount)',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                auth.isOfflineMode
+                    ? 'Offline ($pendingCount)'
+                    : 'Online ($pendingCount)',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               onPressed: () => ref
                   .read(authProvider.notifier)
@@ -139,42 +143,14 @@ class _DashboardTab extends ConsumerWidget {
 
   final ValueChanged<int> onNavigateTab;
 
-  Future<void> _markAlertAttended(AppDatabase db, AlertaOperativaRow alert) async {
-    final now = DateTime.now().toUtc();
-    await db.transaction(() async {
-      await (db.update(db.alertasOperativas)
-            ..where((t) => t.id.equals(alert.id)))
-          .write(
-        AlertasOperativasCompanion(
-          atendida: const Value(true),
-          syncStatus: const Value('PENDING'),
-          updatedAt: Value(now),
-        ),
-      );
-      await enqueueOutbox(
-        db,
-        entidadNombre: 'alertas_operativas',
-        entidadId: alert.id,
-        operacion: 'UPDATE',
-        payload: {'id': alert.id, 'atendida': true, 'updated_at': now.toIso8601String()},
-      );
-    });
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final db = ref.watch(appDatabaseProvider);
     final auth = ref.watch(authProvider);
     final syncState = ref.watch(syncViewModelProvider);
     final pendingCount = ref.watch(syncPendingCountProvider).value ?? 0;
-
-    final lotsStream = (db.select(db.lotesVino)
-          ..where((t) => t.isDeleted.equals(false)))
-        .watch();
-    final alertsStream = (db.select(db.alertasOperativas)
-          ..where((t) => t.isDeleted.equals(false) & t.atendida.equals(false))
-          ..orderBy([(t) => OrderingTerm.desc(t.fechaGeneracion)]))
-        .watch();
+    final activeLotsCount = ref.watch(activeLotsCountProvider).value ?? 0;
+    final alerts =
+        ref.watch(pendingAlertsProvider).value ?? const <ActiveAlertItem>[];
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -197,204 +173,185 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: 12),
-        StreamBuilder<List<LoteVinoRow>>(
-          stream: lotsStream,
-          builder: (context, lotsSnap) {
-            final lots = lotsSnap.data ?? const <LoteVinoRow>[];
-            return StreamBuilder<List<AlertaOperativaRow>>(
-              stream: alertsStream,
-              builder: (context, alertsSnap) {
-                final alerts = alertsSnap.data ?? const <AlertaOperativaRow>[];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+        Row(
+          children: [
+            Expanded(
+              child: _KpiCard(
+                label: 'Lotes Activos',
+                value: '$activeLotsCount',
+                icon: Icons.water_drop,
+                color: AppTheme.winePrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _KpiCard(
+                label: 'Alertas Edge',
+                value: '${alerts.length}',
+                icon: Icons.warning_amber_rounded,
+                color: alerts.isEmpty
+                    ? AppTheme.statusOk
+                    : AppTheme.statusCritical,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _KpiCard(
+                label: 'Cola Outbox',
+                value: '$pendingCount',
+                icon: Icons.upload_rounded,
+                color: pendingCount == 0
+                    ? AppTheme.statusOk
+                    : AppTheme.statusWarning,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      syncState.errorMessage != null
+                          ? Icons.sync_problem
+                          : Icons.cloud_sync_outlined,
+                      color: syncState.errorMessage != null
+                          ? AppTheme.statusCritical
+                          : AppTheme.winePrimary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        syncState.errorMessage ??
+                            syncState.lastResult?.message ??
+                            (pendingCount == 0
+                                ? 'Cola Outbox al día con PostgreSQL'
+                                : '$pendingCount cambio(s) locales listos para sincronizar'),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: syncState.isSyncing
+                      ? null
+                      : () => ref.read(syncViewModelProvider.notifier).syncNow(),
+                  icon: const Icon(Icons.sync),
+                  label: Text(
+                    syncState.isSyncing
+                        ? 'Sincronizando...'
+                        : 'Sincronizar Outbox ($pendingCount)',
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Accesos rápidos de bodega',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => onNavigateTab(1),
+                icon: const Icon(Icons.scale),
+                label: const Text('Pesaje RB 06'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => onNavigateTab(2),
+                icon: const Icon(Icons.show_chart),
+                label: const Text('Curva Edge'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Alertas operativas activas (Edge)',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+        ),
+        const SizedBox(height: 8),
+        if (alerts.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.check_circle, color: AppTheme.statusOk),
+              title: Text('Sin alertas activas'),
+              subtitle: Text('Todos los tanques operan dentro de rango.'),
+            ),
+          )
+        else
+          ...alerts.map(
+            (a) => Card(
+              color: a.severidad == 'CRITICA'
+                  ? AppTheme.statusCritical.withValues(alpha: 0.08)
+                  : AppTheme.statusWarning.withValues(alpha: 0.1),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Expanded(
-                          child: _KpiCard(
-                            label: 'Lotes Activos',
-                            value: '${lots.length}',
-                            icon: Icons.water_drop,
-                            color: AppTheme.winePrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _KpiCard(
-                            label: 'Alertas Edge',
-                            value: '${alerts.length}',
-                            icon: Icons.warning_amber_rounded,
-                            color: alerts.isEmpty
-                                ? AppTheme.statusOk
-                                : AppTheme.statusCritical,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _KpiCard(
-                            label: 'Cola Outbox',
-                            value: '$pendingCount',
-                            icon: Icons.upload_rounded,
-                            color: pendingCount == 0
-                                ? AppTheme.statusOk
-                                : AppTheme.statusWarning,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  syncState.errorMessage != null
-                                      ? Icons.sync_problem
-                                      : Icons.cloud_sync_outlined,
-                                  color: syncState.errorMessage != null
-                                      ? AppTheme.statusCritical
-                                      : AppTheme.winePrimary,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    syncState.errorMessage ??
-                                        syncState.lastResult?.message ??
-                                        (pendingCount == 0
-                                            ? 'Cola Outbox al día con PostgreSQL'
-                                            : '$pendingCount cambio(s) locales listos para sincronizar'),
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            FilledButton.icon(
-                              onPressed: syncState.isSyncing
-                                  ? null
-                                  : () => ref
-                                      .read(syncViewModelProvider.notifier)
-                                      .syncNow(),
-                              icon: const Icon(Icons.sync),
-                              label: Text(
-                                syncState.isSyncing
-                                    ? 'Sincronizando...'
-                                    : 'Sincronizar Outbox ($pendingCount)',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Accesos rápidos de bodega',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () => onNavigateTab(1),
-                            icon: const Icon(Icons.scale),
-                            label: const Text('Pesaje RB 06'),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => onNavigateTab(2),
-                            icon: const Icon(Icons.show_chart),
-                            label: const Text('Curva Edge'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Alertas operativas activas (Edge)',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (alerts.isEmpty)
-                      const Card(
-                        child: ListTile(
-                          leading: Icon(Icons.check_circle, color: AppTheme.statusOk),
-                          title: Text('Sin alertas activas'),
-                          subtitle: Text('Todos los tanques operan dentro de rango.'),
-                        ),
-                      )
-                    else
-                      ...alerts.map(
-                        (a) => Card(
+                        Icon(
+                          Icons.warning_rounded,
                           color: a.severidad == 'CRITICA'
-                              ? AppTheme.statusCritical.withValues(alpha: 0.08)
-                              : AppTheme.statusWarning.withValues(alpha: 0.1),
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.warning_rounded,
-                                      color: a.severidad == 'CRITICA'
-                                          ? AppTheme.statusCritical
-                                          : AppTheme.statusWarning,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        '${a.tipoAlerta} (${a.severidad})',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      DateFormat('dd/MM HH:mm')
-                                          .format(a.fechaGeneracion.toLocal()),
-                                      style: Theme.of(context).textTheme.labelSmall,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(a.mensaje),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Acción: ${a.accionSugerida}',
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton.icon(
-                                    onPressed: () => _markAlertAttended(db, a),
-                                    icon: const Icon(Icons.done_all),
-                                    label: const Text('Marcar atendida'),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ? AppTheme.statusCritical
+                              : AppTheme.statusWarning,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${a.tipoAlerta} (${a.severidad})',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
+                        Text(
+                          DateFormat('dd/MM HH:mm')
+                              .format(a.fechaGeneracion.toLocal()),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(a.mensaje),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Acción: ${a.accionSugerida}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => ref
+                            .read(dashboardViewModelProvider.notifier)
+                            .markAlertAttended(a.id),
+                        icon: const Icon(Icons.done_all),
+                        label: const Text('Marcar atendida'),
                       ),
+                    ),
                   ],
-                );
-              },
-            );
-          },
-        ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

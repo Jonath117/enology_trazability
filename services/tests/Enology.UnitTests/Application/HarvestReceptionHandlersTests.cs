@@ -76,9 +76,47 @@ public sealed class HarvestReceptionHandlersTests
     [Fact]
     public async Task AuthorizeHarvest_DebeLanzarNotFoundSiNoExiste()
     {
-        var handler = new AuthorizeHarvestCommandHandler(new InMemorySampleRepo());
+        var handler = new AuthorizeHarvestCommandHandler(new InMemorySampleRepo(), new InMemoryRecepcionRepo());
         var act = () => handler.Handle(new AuthorizeHarvestCommand(Guid.NewGuid(), true), CancellationToken.None);
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    [Fact]
+    public async Task AuthorizeHarvest_DebeLanzarConflictSiRevocaMuestreoConRecepcionVinculada()
+    {
+        var parcela = ProveedorParcela.Crear("Finca Altura", "PAR-03", "Samaipata", "Tannat");
+        var sampleRepo = new InMemorySampleRepo();
+        var recepcionRepo = new InMemoryRecepcionRepo();
+        var handler = new AuthorizeHarvestCommandHandler(sampleRepo, recepcionRepo);
+
+        var sample = MuestreoMadurez.Crear(
+            parcela.Id,
+            Guid.NewGuid(),
+            DateTimeOffset.UtcNow,
+            parcela.VariedadPrincipal,
+            24.0m,
+            3.45m,
+            5.9m,
+            "Sano",
+            autorizadoCosecha: true);
+        await sampleRepo.AddAsync(sample);
+
+        var recepcion = RecepcionUva.Crear(
+            parcela.Id,
+            Guid.NewGuid(),
+            parcela.VariedadPrincipal,
+            ModoPesajeBalanza.BalanzaTaradaNeto,
+            TipoContenedorPesaje.CajaEstandar,
+            2.70m,
+            muestreoMadurezId: sample.Id);
+        await recepcionRepo.AddAsync(recepcion);
+
+        var act = () => handler.Handle(new AuthorizeHarvestCommand(sample.Id, false), CancellationToken.None);
+        await act.Should().ThrowAsync<ConflictException>();
+
+        // Re-autorizar el muestreo o revocar uno sin recepciones vinculadas sí debe permitirse
+        var reauth = await handler.Handle(new AuthorizeHarvestCommand(sample.Id, true), CancellationToken.None);
+        reauth.AutorizadoCosecha.Should().BeTrue();
     }
 
     private sealed class InMemoryParcelaRepo(IEnumerable<ProveedorParcela> seed) : IProveedorParcelaRepository
@@ -105,6 +143,8 @@ public sealed class HarvestReceptionHandlersTests
         private readonly List<RecepcionUva> _items = [];
         public Task<IReadOnlyList<RecepcionUva>> ListAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<RecepcionUva>>(_items);
         public Task<RecepcionUva?> GetByIdWithPesadasAsync(Guid id, CancellationToken ct = default) => Task.FromResult(_items.FirstOrDefault(r => r.Id == id));
+        public Task<int> CountByMuestreoMadurezIdAsync(Guid muestreoMadurezId, CancellationToken ct = default)
+            => Task.FromResult(_items.Count(r => !r.IsDeleted && r.MuestreoMadurezId == muestreoMadurezId));
         public Task AddAsync(RecepcionUva r, CancellationToken ct = default) { _items.Add(r); return Task.CompletedTask; }
         public Task AddPesadaAsync(PesadaRecepcion p, CancellationToken ct = default) => Task.CompletedTask;
         public Task<int> SaveChangesAsync(CancellationToken ct = default) => Task.FromResult(1);

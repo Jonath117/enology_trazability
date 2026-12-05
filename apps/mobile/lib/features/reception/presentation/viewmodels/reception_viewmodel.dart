@@ -68,11 +68,18 @@ class ReceptionViewModel extends Notifier<ReceptionViewState> {
     return ref.read(receptionRepositoryProvider).listEncubadoOptions();
   }
 
+  Future<MaturitySample?> loadLatestAuthorizedSample(String parcelaId) {
+    return ref
+        .read(receptionRepositoryProvider)
+        .getLatestAuthorizedSample(parcelaId);
+  }
+
   Future<bool> openReception({
     required ParcelaOption parcela,
     required String modoPesaje,
     required String tipoContenedor,
     required double taraReferenciaKg,
+    String? muestreoMadurezId,
   }) async {
     state = state.copyWith(isBusy: true, clearError: true);
     try {
@@ -84,6 +91,7 @@ class ReceptionViewModel extends Notifier<ReceptionViewState> {
             modoPesaje: modoPesaje,
             tipoContenedor: tipoContenedor,
             taraReferenciaKg: taraReferenciaKg,
+            muestreoMadurezId: muestreoMadurezId,
           );
       state = state.copyWith(isBusy: false, clearError: true);
       return true;
@@ -202,15 +210,14 @@ class ReceptionViewModel extends Notifier<ReceptionViewState> {
     }
   }
 
-  Future<void> setHarvestAuthorization({
+  Future<String?> setHarvestAuthorization({
     required String sampleId,
     required bool authorized,
   }) async {
     if (!ref.read(authProvider).isChiefEnologist) {
-      state = state.copyWith(
-        errorMessage: 'Solo ENOLOGO_JEFE puede autorizar la cosecha.',
-      );
-      return;
+      const msg = 'Solo ENOLOGO_JEFE puede autorizar la cosecha.';
+      state = state.copyWith(errorMessage: msg);
+      return msg;
     }
 
     state = state.copyWith(isBusy: true, clearError: true);
@@ -220,11 +227,11 @@ class ReceptionViewModel extends Notifier<ReceptionViewState> {
             authorized: authorized,
           );
       state = state.copyWith(isBusy: false, clearError: true);
+      return null;
     } catch (e) {
-      state = state.copyWith(
-        isBusy: false,
-        errorMessage: e.toString().replaceFirst('Exception: ', ''),
-      );
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      state = state.copyWith(isBusy: false, errorMessage: msg);
+      return msg;
     }
   }
 }

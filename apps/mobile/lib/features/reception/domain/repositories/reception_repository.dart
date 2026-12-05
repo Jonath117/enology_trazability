@@ -9,12 +9,15 @@ abstract interface class ReceptionRepository {
 
   Future<EncubadoOptions> listEncubadoOptions();
 
+  Future<MaturitySample?> getLatestAuthorizedSample(String proveedorParcelaId);
+
   Future<void> openReception({
     required ParcelaOption parcela,
     required String userId,
     required String modoPesaje,
     required String tipoContenedor,
     required double taraReferenciaKg,
+    String? muestreoMadurezId,
   });
 
   Future<void> addWeighing({

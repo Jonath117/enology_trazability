@@ -48,6 +48,7 @@ class GrapeReception {
   const GrapeReception({
     required this.id,
     required this.proveedorParcelaId,
+    this.muestreoMadurezId,
     required this.loteVinoId,
     required this.usuarioId,
     required this.fechaRecepcion,
@@ -67,6 +68,7 @@ class GrapeReception {
 
   final String id;
   final String proveedorParcelaId;
+  final String? muestreoMadurezId;
   final String? loteVinoId;
   final String usuarioId;
   final DateTime fechaRecepcion;

@@ -574,6 +574,25 @@ public sealed class PostgresSyncProcessor(
         Guid actorUserId,
         CancellationToken cancellationToken)
     {
+        var autorizado = ReadBool(p, "autorizado_cosecha") ?? false;
+        if (!isDeleted && !autorizado)
+        {
+            const string conflictSql = """
+                SELECT COUNT(1)
+                FROM recepciones_uva
+                WHERE muestreo_madurez_id = @id AND is_deleted = FALSE;
+                """;
+            await using var checkCmd = new NpgsqlCommand(conflictSql, conn, tx);
+            checkCmd.Parameters.AddWithValue("id", id);
+            var linkedCount = Convert.ToInt64(await checkCmd.ExecuteScalarAsync(cancellationToken));
+            if (linkedCount > 0)
+            {
+                throw new SyncRejectedException(
+                    "SYNC_CONFLICT_REVOCATION",
+                    $"No se puede revocar la autorización del muestreo '{id}' porque tiene {linkedCount} recepción(es) RB 06 vinculada(s).");
+            }
+        }
+
         const string sql = """
             INSERT INTO muestreos_madurez (
                 id, sync_status, created_at, updated_at, is_deleted,

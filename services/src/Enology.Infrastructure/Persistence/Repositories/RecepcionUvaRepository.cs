@@ -22,6 +22,12 @@ public sealed class RecepcionUvaRepository(EnologyDbContext dbContext) : IRecepc
             .FirstOrDefaultAsync(r => r.Id == id, cancellationToken);
     }
 
+    public Task<int> CountByMuestreoMadurezIdAsync(Guid muestreoMadurezId, CancellationToken cancellationToken = default)
+    {
+        return dbContext.RecepcionesUva
+            .CountAsync(r => r.MuestreoMadurezId == muestreoMadurezId, cancellationToken);
+    }
+
     public async Task AddAsync(RecepcionUva recepcion, CancellationToken cancellationToken = default)
     {
         await dbContext.RecepcionesUva.AddAsync(recepcion, cancellationToken);

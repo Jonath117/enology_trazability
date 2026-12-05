@@ -87,5 +87,27 @@ void main() {
     final outboxAfter = await db.select(db.syncOutbox).get();
     expect(outboxAfter.any((o) => o.entidadNombre == 'muestreos_madurez' && o.operacion == 'CREATE'), isTrue);
     expect(outboxAfter.any((o) => o.entidadNombre == 'muestreos_madurez' && o.operacion == 'UPDATE'), isTrue);
+
+    // Al abrir una nueva recepcion con el muestreo autorizado vinculado, no se permite revocarla
+    final latestAuth = await repo.getLatestAuthorizedSample(tannat.id);
+    expect(latestAuth, isNotNull);
+    expect(latestAuth!.id, equals(createdSample.id));
+
+    await repo.openReception(
+      parcela: tannat,
+      userId: DemoSeedService.enologoId,
+      modoPesaje: 'BALANZA_TARADA_NETO',
+      tipoContenedor: 'CAJA_ESTANDAR',
+      taraReferenciaKg: 2.70,
+      muestreoMadurezId: latestAuth.id,
+    );
+
+    await expectLater(
+      () => repo.setHarvestAuthorization(
+        sampleId: createdSample.id,
+        authorized: false,
+      ),
+      throwsA(isA<Exception>()),
+    );
   });
 }

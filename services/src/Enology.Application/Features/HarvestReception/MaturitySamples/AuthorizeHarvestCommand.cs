@@ -17,7 +17,9 @@ public sealed class AuthorizeHarvestCommandValidator : AbstractValidator<Authori
     }
 }
 
-public sealed class AuthorizeHarvestCommandHandler(IMuestreoMadurezRepository repository)
+public sealed class AuthorizeHarvestCommandHandler(
+    IMuestreoMadurezRepository repository,
+    IRecepcionUvaRepository recepcionRepository)
     : IRequestHandler<AuthorizeHarvestCommand, MaturitySampleDto>
 {
     public async Task<MaturitySampleDto> Handle(
@@ -28,6 +30,17 @@ public sealed class AuthorizeHarvestCommandHandler(IMuestreoMadurezRepository re
             ?? throw new NotFoundException(
                 "MUESTREO_NO_ENCONTRADO",
                 $"No se encontró el muestreo '{request.SampleId}'.");
+
+        if (!request.Autorizado)
+        {
+            var linkedCount = await recepcionRepository.CountByMuestreoMadurezIdAsync(sample.Id, cancellationToken);
+            if (linkedCount > 0)
+            {
+                throw new ConflictException(
+                    "MUESTREO_CON_RECEPCIONES_VINCULADAS",
+                    $"No se puede revocar la autorización: existen {linkedCount} recepción(es) RB 06 vinculada(s). Registra un nuevo muestreo para pausar futuras cosechas.");
+            }
+        }
 
         sample.AutorizarCosecha(request.Autorizado);
         await repository.SaveChangesAsync(cancellationToken);

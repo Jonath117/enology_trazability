@@ -33,6 +33,10 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     if (parcelas.isEmpty || !mounted) return;
 
     var selectedParcela = parcelas.first;
+    var authorizedSample =
+        await vm.loadLatestAuthorizedSample(selectedParcela.id);
+    if (!mounted) return;
+    var loadingSample = false;
     var modoPesaje = 'BALANZA_TARADA_NETO';
     var tipoContenedor = 'CAJA_ESTANDAR';
     var taraRef = 2.70;
@@ -65,10 +69,18 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                         ),
                       )
                       .toList(),
-                  onChanged: (id) {
+                  onChanged: (id) async {
+                    if (id == null) return;
+                    final next = parcelas.firstWhere((p) => p.id == id);
                     setModal(() {
-                      selectedParcela =
-                          parcelas.firstWhere((p) => p.id == id);
+                      selectedParcela = next;
+                      loadingSample = true;
+                    });
+                    final fetched = await vm.loadLatestAuthorizedSample(next.id);
+                    if (!ctx.mounted || selectedParcela.id != next.id) return;
+                    setModal(() {
+                      authorizedSample = fetched;
+                      loadingSample = false;
                     });
                   },
                 ),
@@ -131,6 +143,42 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                   ],
                   onChanged: (v) => setModal(() => modoPesaje = v!),
                 ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (authorizedSample != null
+                            ? AppTheme.statusOk
+                            : AppTheme.statusWarning)
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        authorizedSample != null
+                            ? Icons.verified_outlined
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                        color: authorizedSample != null
+                            ? AppTheme.statusOk
+                            : AppTheme.statusWarning,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          loadingSample
+                              ? 'Verificando muestreo autorizado...'
+                              : (authorizedSample != null
+                                  ? 'Vinculado a muestreo autorizado: ${authorizedSample!.gradosBrix.toStringAsFixed(1)} °Brix • pH ${authorizedSample!.ph.toStringAsFixed(2)}'
+                                  : 'Sin cosecha autorizada para esta parcela. Puedes continuar si es un ingreso excepcional.'),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -146,6 +194,7 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                   modoPesaje: modoPesaje,
                   tipoContenedor: tipoContenedor,
                   taraReferenciaKg: taraRef,
+                  muestreoMadurezId: authorizedSample?.id,
                 );
                 if (ok) {
                   _taraCustomCtrl.text = taraRef.toStringAsFixed(2);
@@ -538,6 +587,13 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
   @override
   Widget build(BuildContext context) {
     final receptionsAsync = ref.watch(receptionsStreamProvider);
+    final samples =
+        ref.watch(maturitySamplesStreamProvider).value ?? const <MaturitySample>[];
+    final sampleById = {for (final s in samples) s.id: s};
+    final linkedSampleIds = (receptionsAsync.value ?? const <GrapeReception>[])
+        .where((r) => r.muestreoMadurezId != null)
+        .map((r) => r.muestreoMadurezId!)
+        .toSet();
     final vmState = ref.watch(receptionViewModelProvider);
     final isChief = ref.watch(authProvider).isChiefEnologist;
 
@@ -615,6 +671,10 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                         else
                           _ActiveReceptionSection(
                             active: active,
+                            maturityNote: _maturityNote(
+                              active.muestreoMadurezId,
+                              sampleById,
+                            ),
                             weighings: ref
                                     .watch(receptionWeighingsProvider(active.id))
                                     .value ??
@@ -638,23 +698,30 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                         ),
                         const SizedBox(height: 8),
                         ...closed.map(
-                          (r) => Card(
-                            child: ListTile(
-                              leading: const Icon(
-                                Icons.verified,
-                                color: AppTheme.statusOk,
-                              ),
-                              title: Text(
-                                '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
+                          (r) {
+                            final note = _maturityNote(
+                              r.muestreoMadurezId,
+                              sampleById,
+                            );
+                            return Card(
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.verified,
+                                  color: AppTheme.statusOk,
                                 ),
+                                title: Text(
+                                  '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}${note != null ? '\n$note' : ''}',
+                                ),
+                                isThreeLine: note != null,
                               ),
-                              subtitle: Text(
-                                '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}',
-                              ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ],
                     );
@@ -662,28 +729,51 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 )
               : _MaturityTab(
                   isChief: isChief,
+                  linkedSampleIds: linkedSampleIds,
                   onAddSample: _openNewMaturityDialog,
-                  onToggleAuthorize: (sample) => ref
-                      .read(receptionViewModelProvider.notifier)
-                      .setHarvestAuthorization(
-                        sampleId: sample.id,
-                        authorized: !sample.autorizadoCosecha,
-                      ),
+                  onToggleAuthorize: (sample) async {
+                    final err = await ref
+                        .read(receptionViewModelProvider.notifier)
+                        .setHarvestAuthorization(
+                          sampleId: sample.id,
+                          authorized: !sample.autorizadoCosecha,
+                        );
+                    if (err != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(err)),
+                      );
+                    }
+                  },
                 ),
         ),
       ],
     );
+  }
+
+  static String? _maturityNote(
+    String? muestreoId,
+    Map<String, MaturitySample> sampleById,
+  ) {
+    if (muestreoId == null) return null;
+    final s = sampleById[muestreoId];
+    if (s == null) return 'Muestreo vinculado';
+    if (!s.autorizadoCosecha) {
+      return 'Muestreo vinculado · Revocado posteriormente';
+    }
+    return 'Muestreo autorizado: ${s.gradosBrix.toStringAsFixed(1)} °Brix';
   }
 }
 
 class _MaturityTab extends ConsumerWidget {
   const _MaturityTab({
     required this.isChief,
+    required this.linkedSampleIds,
     required this.onAddSample,
     required this.onToggleAuthorize,
   });
 
   final bool isChief;
+  final Set<String> linkedSampleIds;
   final VoidCallback onAddSample;
   final ValueChanged<MaturitySample> onToggleAuthorize;
 
@@ -757,23 +847,37 @@ class _MaturityTab extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(s.observaciones!, style: const TextStyle(fontSize: 12)),
                     ],
-                    if (isChief) ...[
+                    if (linkedSampleIds.contains(s.id) || isChief) ...[
                       const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton.icon(
-                          onPressed: () => onToggleAuthorize(s),
-                          icon: Icon(
-                            s.autorizadoCosecha
-                                ? Icons.cancel_outlined
-                                : Icons.verified_outlined,
-                          ),
-                          label: Text(
-                            s.autorizadoCosecha
-                                ? 'Revocar autorización'
-                                : 'Autorizar cosecha',
-                          ),
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (linkedSampleIds.contains(s.id))
+                            const Chip(
+                              avatar: Icon(Icons.link, size: 16),
+                              label: Text(
+                                'Vinculado a RB 06',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          if (isChief)
+                            TextButton.icon(
+                              onPressed: () => onToggleAuthorize(s),
+                              icon: Icon(
+                                s.autorizadoCosecha
+                                    ? Icons.cancel_outlined
+                                    : Icons.verified_outlined,
+                              ),
+                              label: Text(
+                                s.autorizadoCosecha
+                                    ? 'Revocar autorización'
+                                    : 'Autorizar cosecha',
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ],
@@ -789,6 +893,7 @@ class _MaturityTab extends ConsumerWidget {
 class _ActiveReceptionSection extends StatelessWidget {
   const _ActiveReceptionSection({
     required this.active,
+    this.maturityNote,
     required this.weighings,
     required this.pesoCtrl,
     required this.unidadesCtrl,
@@ -800,6 +905,7 @@ class _ActiveReceptionSection extends StatelessWidget {
   });
 
   final GrapeReception active;
+  final String? maturityNote;
   final List<ReceptionWeighing> weighings;
   final TextEditingController pesoCtrl;
   final TextEditingController unidadesCtrl;
@@ -841,6 +947,17 @@ class _ActiveReceptionSection extends StatelessWidget {
                   '${active.cantidadUnidadesTotales} unidades • ${active.modoPesaje}',
                   style: const TextStyle(color: Colors.white70),
                 ),
+                if (maturityNote != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    maturityNote!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

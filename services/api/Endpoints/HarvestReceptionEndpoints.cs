@@ -88,7 +88,8 @@ public static class HarvestReceptionEndpoints
             .WithName("AuthorizeHarvest")
             .Produces<MaturitySampleDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/receptions", ListReceptionsAsync)
             .RequireAuthorization()

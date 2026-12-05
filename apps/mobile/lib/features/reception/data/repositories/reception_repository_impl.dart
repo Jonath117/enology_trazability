@@ -22,6 +22,7 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
                 (r) => GrapeReception(
                   id: r.id,
                   proveedorParcelaId: r.proveedorParcelaId,
+                  muestreoMadurezId: r.muestreoMadurezId,
                   loteVinoId: r.loteVinoId,
                   usuarioId: r.usuarioId,
                   fechaRecepcion: r.fechaRecepcion,
@@ -117,12 +118,54 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
   }
 
   @override
+  Future<MaturitySample?> getLatestAuthorizedSample(
+    String proveedorParcelaId,
+  ) async {
+    final query = _db.select(_db.muestreosMadurez).join([
+      innerJoin(
+        _db.proveedoresParcelas,
+        _db.proveedoresParcelas.id.equalsExp(
+          _db.muestreosMadurez.proveedorParcelaId,
+        ),
+      ),
+    ])
+      ..where(
+        _db.muestreosMadurez.isDeleted.equals(false) &
+            _db.muestreosMadurez.proveedorParcelaId.equals(proveedorParcelaId) &
+            _db.muestreosMadurez.autorizadoCosecha.equals(true),
+      )
+      ..orderBy([OrderingTerm.desc(_db.muestreosMadurez.fechaMuestreo)])
+      ..limit(1);
+
+    final row = await query.getSingleOrNull();
+    if (row == null) return null;
+
+    final m = row.readTable(_db.muestreosMadurez);
+    final p = row.readTable(_db.proveedoresParcelas);
+    return MaturitySample(
+      id: m.id,
+      proveedorParcelaId: m.proveedorParcelaId,
+      codigoParcela: p.codigoParcela,
+      usuarioId: m.usuarioId,
+      fechaMuestreo: m.fechaMuestreo,
+      variedadUva: m.variedadUva,
+      gradosBrix: m.gradosBrix,
+      ph: m.ph,
+      acidezTotalGl: m.acidezTotalGl,
+      estadoSanitario: m.estadoSanitario,
+      autorizadoCosecha: m.autorizadoCosecha,
+      observaciones: m.observaciones,
+    );
+  }
+
+  @override
   Future<void> openReception({
     required ParcelaOption parcela,
     required String userId,
     required String modoPesaje,
     required String tipoContenedor,
     required double taraReferenciaKg,
+    String? muestreoMadurezId,
   }) async {
     final id = uuidGenerator.v4();
     final now = DateTime.now().toUtc();
@@ -134,6 +177,7 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
               createdAt: now,
               updatedAt: now,
               proveedorParcelaId: parcela.id,
+              muestreoMadurezId: Value(muestreoMadurezId),
               usuarioId: userId,
               fechaRecepcion: now,
               variedadUva: parcela.variedadPrincipal,
@@ -150,6 +194,7 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
         payload: {
           'id': id,
           'proveedor_parcela_id': parcela.id,
+          'muestreo_madurez_id': muestreoMadurezId,
           'variedad_uva': parcela.variedadPrincipal,
           'modo_pesaje': modoPesaje,
           'tipo_contenedor': tipoContenedor,
@@ -430,6 +475,21 @@ class ReceptionRepositoryImpl implements ReceptionRepository {
     required String sampleId,
     required bool authorized,
   }) async {
+    if (!authorized) {
+      final linked = await (_db.select(_db.recepcionesUva)
+            ..where(
+              (t) =>
+                  t.isDeleted.equals(false) &
+                  t.muestreoMadurezId.equals(sampleId),
+            ))
+          .get();
+      if (linked.isNotEmpty) {
+        throw Exception(
+          'No se puede revocar la autorización: hay ${linked.length} recepción(es) RB 06 vinculada(s). Registra un nuevo muestreo para pausar futuras cosechas.',
+        );
+      }
+    }
+
     final now = DateTime.now().toUtc();
     await _db.transaction(() async {
       await (_db.update(_db.muestreosMadurez)

@@ -136,6 +136,9 @@ public sealed class LoginCommandHandlerTests
 
     private sealed class InMemoryUsuarioRepository(Usuario? user) : IUsuarioRepository
     {
+        public Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Usuario>>(user is not null ? [user] : []);
+
         public Task<Usuario?> GetByCorreoAsync(string correoNormalizado, CancellationToken cancellationToken = default)
             => Task.FromResult(user is not null && user.Correo == correoNormalizado ? user : null);
 

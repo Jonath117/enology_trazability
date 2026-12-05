@@ -25,6 +25,8 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+        services.AddScoped<IParametroFermentacionRepository, ParametroFermentacionRepository>();
+        services.AddScoped<IRecipienteRepository, RecipienteRepository>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 

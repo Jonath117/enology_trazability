@@ -11,6 +11,8 @@ namespace Enology.Infrastructure.Persistence;
 public sealed class EnologyDbContext(DbContextOptions<EnologyDbContext> options) : DbContext(options)
 {
     public DbSet<Usuario> Usuarios => Set<Usuario>();
+    public DbSet<ParametroFermentacion> ParametrosFermentacion => Set<ParametroFermentacion>();
+    public DbSet<Recipiente> Recipientes => Set<Recipiente>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

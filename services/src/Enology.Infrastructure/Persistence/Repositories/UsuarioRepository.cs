@@ -6,6 +6,15 @@ namespace Enology.Infrastructure.Persistence.Repositories;
 
 public sealed class UsuarioRepository(EnologyDbContext dbContext) : IUsuarioRepository
 {
+    public async Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Usuarios
+            .AsNoTracking()
+            .OrderBy(u => u.Nombre)
+            .ThenBy(u => u.Apellido)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<Usuario?> GetByCorreoAsync(string correoNormalizado, CancellationToken cancellationToken = default)
     {
         return dbContext.Usuarios

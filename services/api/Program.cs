@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Enology.Api.Endpoints;
+using Enology.Api.OpenApi;
 using Enology.Application;
 using Enology.Application.Common.Exceptions;
 using Enology.Domain.Common;
@@ -14,7 +15,10 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -68,6 +72,18 @@ app.UseExceptionHandler(exceptionApp =>
                 Title = authEx.Code,
                 Detail = authEx.Message
             },
+            NotFoundException notFoundEx => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = notFoundEx.Code,
+                Detail = notFoundEx.Message
+            },
+            ConflictException conflictEx => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = conflictEx.Code,
+                Detail = conflictEx.Message
+            },
             DomainException domainEx => new ProblemDetails
             {
                 Status = StatusCodes.Status422UnprocessableEntity,
@@ -89,6 +105,11 @@ app.UseExceptionHandler(exceptionApp =>
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/openapi/v1.json", "Enology Traceability API v1");
+        options.RoutePrefix = "swagger";
+    });
 }
 
 app.UseHttpsRedirection();
@@ -104,5 +125,7 @@ app.MapGet("/health", () => Results.Ok(new
 .WithName("HealthCheck");
 
 app.MapAuthEndpoints();
+app.MapUsersEndpoints();
+app.MapCatalogsEndpoints();
 
 app.Run();

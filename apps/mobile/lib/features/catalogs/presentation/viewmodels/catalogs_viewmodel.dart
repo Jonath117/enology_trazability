@@ -137,16 +137,24 @@ class CatalogsViewModel extends Notifier<bool> {
     );
     if (validationError != null) return validationError;
 
+    final auth = ref.read(authProvider);
+    if (auth.isOfflineMode) {
+      return 'Crear usuarios requiere conexión activa con el servidor. Cambia a modo Online e inicia sesión con conexión.';
+    }
+
     state = true;
     try {
       final token = await _activeOnlineToken();
+      if (token == null || token.isEmpty) {
+        return 'Tu sesión actual se inició sin conexión. Cierra sesión e inicia sesión en modo Online para crear nuevos usuarios.';
+      }
       await ref.read(catalogsRepositoryProvider).createUser(
             nombre: nombre.trim(),
             apellido: apellido.trim(),
             correo: normalizedEmail,
             password: password,
             rol: rol,
-            apiBaseUrl: ref.read(authProvider).apiBaseUrl,
+            apiBaseUrl: auth.apiBaseUrl,
             accessToken: token,
           );
       return null;

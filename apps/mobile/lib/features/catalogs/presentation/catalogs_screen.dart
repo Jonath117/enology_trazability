@@ -376,6 +376,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
     final correoCtrl = TextEditingController();
     final passwordCtrl = TextEditingController();
     var rol = 'OPERARIO';
+    var isSubmitting = false;
     String? dialogError;
 
     await showDialog<void>(
@@ -454,30 +455,70 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: () async {
-                final err = await ref
-                    .read(catalogsViewModelProvider.notifier)
-                    .createUser(
-                      nombre: nombreCtrl.text,
-                      apellido: apellidoCtrl.text,
-                      correo: correoCtrl.text,
-                      password: passwordCtrl.text,
-                      rol: rol,
-                    );
-                if (err != null) {
-                  setModalState(() => dialogError = err);
-                  return;
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Crear Usuario'),
+              onPressed: isSubmitting
+                  ? null
+                  : () async {
+                      setModalState(() {
+                        isSubmitting = true;
+                        dialogError = null;
+                      });
+                      final err = await ref
+                          .read(catalogsViewModelProvider.notifier)
+                          .createUser(
+                            nombre: nombreCtrl.text,
+                            apellido: apellidoCtrl.text,
+                            correo: correoCtrl.text,
+                            password: passwordCtrl.text,
+                            rol: rol,
+                          );
+                      if (err != null) {
+                        if (ctx.mounted) {
+                          setModalState(() {
+                            isSubmitting = false;
+                            dialogError = err;
+                          });
+                        }
+                        return;
+                      }
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+              child: Text(isSubmitting ? 'Creando...' : 'Crear Usuario'),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _showOfflineUserCreationBlockedDialog({
+    required bool isOfflineMode,
+  }) async {
+    final detail = isOfflineMode
+        ? 'Activa el modo Online en la barra superior (y asegúrate de haber iniciado sesión con conexión) para crear nuevos usuarios.'
+        : 'Tu sesión actual se inició sin conexión. Cierra sesión y vuelve a ingresar en modo Online para crear nuevos usuarios.';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(
+          Icons.cloud_off_outlined,
+          color: AppTheme.statusWarning,
+          size: 32,
+        ),
+        title: const Text('Conexión requerida'),
+        content: Text(
+          'Los usuarios nuevos deben registrarse directamente en el servidor para evitar rechazos de sincronización y conflictos de acceso.\n\n$detail',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Entendido'),
+          ),
+        ],
       ),
     );
   }
@@ -647,6 +688,41 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 ),
               ),
             ),
+          if (isChief && activeSection == 3 && !auth.hasOnlineSession)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.statusWarning.withValues(alpha: 0.14),
+                  border: Border.all(
+                    color: AppTheme.statusWarning.withValues(alpha: 0.6),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 20,
+                      color: AppTheme.statusWarning,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        auth.isOfflineMode
+                            ? 'Modo Offline activo: crear nuevos usuarios requiere conexión con el servidor para evitar rechazos al sincronizar.'
+                            : 'Sesión iniciada sin conexión: cierra sesión e inicia en modo Online para registrar nuevos usuarios.',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
             child: switch (activeSection) {
               0 => _buildVesselsList(),
@@ -663,7 +739,11 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 0 => _showNewVesselDialog(),
                 1 => _showNewProfileDialog(),
                 2 => _showNewParcelaDialog(),
-                _ => _showNewUserDialog(),
+                _ => auth.hasOnlineSession
+                    ? _showNewUserDialog()
+                    : _showOfflineUserCreationBlockedDialog(
+                        isOfflineMode: auth.isOfflineMode,
+                      ),
               },
               icon: const Icon(Icons.add),
               label: Text(

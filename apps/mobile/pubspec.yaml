@@ -47,6 +47,15 @@ dev_dependencies:
   freezed: ^4.0.3
   json_serializable: ^6.15.2
   mocktail: ^1.0.4
+  flutter_launcher_icons: ^0.14.3
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "lib/assets/icon/uvaID_logo.png"
+  # Opcional (recomendado para Android 8+): ícono adaptativo
+  adaptive_icon_background: "#FFFFFF" # o tu neutral "#F8F7F4"
+  adaptive_icon_foreground: "lib/assets/icon/uvaID_logo.png"

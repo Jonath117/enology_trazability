@@ -5,7 +5,7 @@ import 'package:enology_mobile/features/fermentation/domain/entities/fermentatio
 import 'package:enology_mobile/features/fermentation/domain/fermentation_rule_engine.dart';
 import 'package:enology_mobile/features/fermentation/presentation/viewmodels/fermentation_viewmodel.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 

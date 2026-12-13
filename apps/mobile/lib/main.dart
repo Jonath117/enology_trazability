@@ -2,7 +2,7 @@ import 'package:enology_mobile/core/theme/app_theme.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/auth/presentation/login_screen.dart';
 import 'package:enology_mobile/features/dashboard/presentation/home_shell_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 void main() {

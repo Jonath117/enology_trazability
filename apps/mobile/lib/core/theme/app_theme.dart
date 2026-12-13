@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tema oficial Material Design 3 optimizado para trabajo en viñedo y nave de tanques:
 /// - Paleta vitivinícola de alto contraste (legible >= 400 nits bajo luz solar).

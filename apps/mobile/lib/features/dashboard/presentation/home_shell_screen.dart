@@ -6,7 +6,7 @@ import 'package:enology_mobile/features/dashboard/presentation/viewmodels/dashbo
 import 'package:enology_mobile/features/fermentation/presentation/fermentation_screen.dart';
 import 'package:enology_mobile/features/reception/presentation/reception_screen.dart';
 import 'package:enology_mobile/features/sync/presentation/viewmodels/sync_viewmodel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -26,9 +26,7 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     final syncState = ref.read(syncViewModelProvider);
     final msg = syncState.errorMessage ?? syncState.lastResult?.message;
     if (msg != null && msg.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
   }
 
@@ -54,9 +52,8 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           children: [
             Text(
               'Bodega Uvairenda',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             Text(
               '${auth.currentUser?.nombre ?? ''} (${auth.currentUser?.rol ?? ''})',
@@ -241,7 +238,8 @@ class _DashboardTab extends ConsumerWidget {
                 FilledButton.icon(
                   onPressed: syncState.isSyncing
                       ? null
-                      : () => ref.read(syncViewModelProvider.notifier).syncNow(),
+                      : () =>
+                            ref.read(syncViewModelProvider.notifier).syncNow(),
                   icon: const Icon(Icons.sync),
                   label: Text(
                     syncState.isSyncing
@@ -256,9 +254,8 @@ class _DashboardTab extends ConsumerWidget {
         const SizedBox(height: 16),
         Text(
           'Accesos rápidos de bodega',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         Row(
@@ -283,9 +280,8 @@ class _DashboardTab extends ConsumerWidget {
         const SizedBox(height: 20),
         Text(
           'Alertas operativas activas (Edge)',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         if (alerts.isEmpty)
@@ -381,10 +377,8 @@ class _KpiCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               value,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold, color: color),
             ),
             const SizedBox(height: 2),
             Text(

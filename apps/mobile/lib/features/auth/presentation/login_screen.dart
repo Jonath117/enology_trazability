@@ -1,7 +1,7 @@
 import 'package:enology_mobile/core/theme/app_theme.dart';
 import 'package:enology_mobile/features/auth/data/auth_service.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {

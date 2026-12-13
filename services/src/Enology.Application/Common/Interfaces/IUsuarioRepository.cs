@@ -4,6 +4,8 @@ namespace Enology.Application.Common.Interfaces;
 
 public interface IUsuarioRepository
 {
+    Task<IReadOnlyList<Usuario>> ListAsync(CancellationToken cancellationToken = default);
+
     Task<Usuario?> GetByCorreoAsync(string correoNormalizado, CancellationToken cancellationToken = default);
 
     Task<Usuario?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

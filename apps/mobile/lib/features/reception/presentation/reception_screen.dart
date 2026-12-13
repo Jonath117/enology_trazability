@@ -1,10 +1,8 @@
-import 'package:drift/drift.dart' hide Column;
-import 'package:enology_mobile/core/database/app_database.dart';
-import 'package:enology_mobile/core/providers/database_provider.dart';
 import 'package:enology_mobile/core/theme/app_theme.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
-import 'package:enology_mobile/features/reception/domain/weighing_calculator.dart';
-import 'package:flutter/material.dart';
+import 'package:enology_mobile/features/reception/domain/entities/reception_models.dart';
+import 'package:enology_mobile/features/reception/presentation/viewmodels/reception_viewmodel.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -16,10 +14,10 @@ class ReceptionScreen extends ConsumerStatefulWidget {
 }
 
 class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
+  int _sectionIndex = 0;
   final _pesoCtrl = TextEditingController();
   final _unidadesCtrl = TextEditingController(text: '2');
   final _taraCustomCtrl = TextEditingController(text: '2.70');
-  String? _error;
 
   @override
   void dispose() {
@@ -29,13 +27,16 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     super.dispose();
   }
 
-  Future<void> _openNewReceptionDialog(AppDatabase db, String userId) async {
-    final parcelas = await (db.select(db.proveedoresParcelas)
-          ..where((t) => t.isDeleted.equals(false)))
-        .get();
+  Future<void> _openNewReceptionDialog() async {
+    final vm = ref.read(receptionViewModelProvider.notifier);
+    final parcelas = await vm.loadParcelas();
     if (parcelas.isEmpty || !mounted) return;
 
     var selectedParcela = parcelas.first;
+    var authorizedSample =
+        await vm.loadLatestAuthorizedSample(selectedParcela.id);
+    if (!mounted) return;
+    var loadingSample = false;
     var modoPesaje = 'BALANZA_TARADA_NETO';
     var tipoContenedor = 'CAJA_ESTANDAR';
     var taraRef = 2.70;
@@ -52,33 +53,60 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: selectedParcela.id,
-                  decoration: const InputDecoration(labelText: 'Proveedor / Parcela'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor / Parcela',
+                  ),
                   items: parcelas
                       .map(
                         (p) => DropdownMenuItem(
                           value: p.id,
-                          child: Text('${p.codigoParcela} (${p.variedadPrincipal})'),
+                          child: Text(
+                            '${p.codigoParcela} (${p.variedadPrincipal})',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),
-                  onChanged: (id) {
+                  onChanged: (id) async {
+                    if (id == null) return;
+                    final next = parcelas.firstWhere((p) => p.id == id);
                     setModal(() {
-                      selectedParcela = parcelas.firstWhere((p) => p.id == id);
+                      selectedParcela = next;
+                      loadingSample = true;
+                    });
+                    final fetched = await vm.loadLatestAuthorizedSample(next.id);
+                    if (!ctx.mounted || selectedParcela.id != next.id) return;
+                    setModal(() {
+                      authorizedSample = fetched;
+                      loadingSample = false;
                     });
                   },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: tipoContenedor,
-                  decoration: const InputDecoration(labelText: 'Perfil de Contenedor'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Perfil de Contenedor',
+                  ),
                   items: const [
                     DropdownMenuItem(
                       value: 'CAJA_ESTANDAR',
-                      child: Text('2 Cajas Plásticas (2.70 kg)'),
+                      child: Text(
+                        '2 Cajas Plásticas (2.70 kg)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'TACHO_TRASVASE',
-                      child: Text('Tacho de Trasvase (~8.00 kg)'),
+                      child: Text(
+                        'Tacho de Trasvase (~8.00 kg)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                   ],
                   onChanged: (v) {
@@ -91,18 +119,65 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: modoPesaje,
-                  decoration: const InputDecoration(labelText: 'Modo de Balanza'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Modo de Balanza',
+                  ),
                   items: const [
                     DropdownMenuItem(
                       value: 'BALANZA_TARADA_NETO',
-                      child: Text('Balanza Tarada (Ingresa Neto)'),
+                      child: Text(
+                        'Balanza Tarada (Ingresa Neto)',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'PESO_BRUTO_MENOS_TARA',
-                      child: Text('Peso Bruto menos Tara'),
+                      child: Text(
+                        'Peso Bruto menos Tara',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
                     ),
                   ],
                   onChanged: (v) => setModal(() => modoPesaje = v!),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (authorizedSample != null
+                            ? AppTheme.statusOk
+                            : AppTheme.statusWarning)
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        authorizedSample != null
+                            ? Icons.verified_outlined
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                        color: authorizedSample != null
+                            ? AppTheme.statusOk
+                            : AppTheme.statusWarning,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          loadingSample
+                              ? 'Verificando muestreo autorizado...'
+                              : (authorizedSample != null
+                                  ? 'Vinculado a muestreo autorizado: ${authorizedSample!.gradosBrix.toStringAsFixed(1)} °Brix • pH ${authorizedSample!.ph.toStringAsFixed(2)}'
+                                  : 'Sin cosecha autorizada para esta parcela. Puedes continuar si es un ingreso excepcional.'),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -114,40 +189,18 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
             ),
             FilledButton(
               onPressed: () async {
-                final id = uuidGenerator.v4();
-                final now = DateTime.now().toUtc();
-                await db.transaction(() async {
-                  await db.into(db.recepcionesUva).insert(
-                        RecepcionesUvaCompanion.insert(
-                          id: id,
-                          createdAt: now,
-                          updatedAt: now,
-                          proveedorParcelaId: selectedParcela.id,
-                          usuarioId: userId,
-                          fechaRecepcion: now,
-                          variedadUva: selectedParcela.variedadPrincipal,
-                          modoPesaje: modoPesaje,
-                          tipoContenedor: tipoContenedor,
-                          taraReferenciaContenedorKg: Value(taraRef),
-                        ),
-                      );
-                  await enqueueOutbox(
-                    db,
-                    entidadNombre: 'recepciones_uva',
-                    entidadId: id,
-                    operacion: 'CREATE',
-                    payload: {
-                      'id': id,
-                      'proveedor_parcela_id': selectedParcela.id,
-                      'variedad_uva': selectedParcela.variedadPrincipal,
-                      'modo_pesaje': modoPesaje,
-                      'tipo_contenedor': tipoContenedor,
-                      'estado': 'EN_PESAJE',
-                    },
-                  );
-                });
-                _taraCustomCtrl.text = taraRef.toStringAsFixed(2);
-                _unidadesCtrl.text = tipoContenedor == 'CAJA_ESTANDAR' ? '2' : '1';
+                final ok = await vm.openReception(
+                  parcela: selectedParcela,
+                  modoPesaje: modoPesaje,
+                  tipoContenedor: tipoContenedor,
+                  taraReferenciaKg: taraRef,
+                  muestreoMadurezId: authorizedSample?.id,
+                );
+                if (ok) {
+                  _taraCustomCtrl.text = taraRef.toStringAsFixed(2);
+                  _unidadesCtrl.text =
+                      tipoContenedor == 'CAJA_ESTANDAR' ? '2' : '1';
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Abrir Recepción'),
@@ -158,103 +211,44 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     );
   }
 
-  Future<void> _addWeighing(AppDatabase db, RecepcionUvaRow active) async {
-    setState(() => _error = null);
+  Future<void> _addWeighing(GrapeReception active) async {
+    final vm = ref.read(receptionViewModelProvider.notifier);
+    vm.setError(null);
+
     final inputPeso = double.tryParse(_pesoCtrl.text.replaceAll(',', '.'));
     final unidades = int.tryParse(_unidadesCtrl.text) ?? 0;
     final tara = double.tryParse(_taraCustomCtrl.text.replaceAll(',', '.')) ??
         active.taraReferenciaContenedorKg;
 
     if (inputPeso == null || unidades < 1) {
-      setState(() => _error = 'Ingresa un peso válido (> 0) y unidades (>= 1).');
+      vm.setError('Ingresa un peso válido (> 0) y unidades (>= 1).');
       return;
     }
 
-    try {
-      final result = WeighingCalculator.compute(
-        modoPesaje: active.modoPesaje,
-        inputPesoKg: inputPeso,
-        taraReferenciaKg: tara,
-      );
-
-      final existing = await (db.select(db.pesadasRecepcion)
-            ..where((t) => t.recepcionUvaId.equals(active.id)))
-          .get();
-      final nextNum = existing.length + 1;
-      final pesadaId = uuidGenerator.v4();
-      final now = DateTime.now().toUtc();
-
-      await db.transaction(() async {
-        await db.into(db.pesadasRecepcion).insert(
-              PesadasRecepcionCompanion.insert(
-                id: pesadaId,
-                createdAt: now,
-                updatedAt: now,
-                recepcionUvaId: active.id,
-                numeroPesada: nextNum,
-                unidadesEnPesada: unidades,
-                pesoBrutoKg: result.pesoBrutoKg,
-                taraAplicadaKg: Value(result.taraAplicadaKg),
-                pesoNetoKg: result.pesoNetoKg,
-                fechaPesada: now,
-              ),
-            );
-
-        final newUnits = active.cantidadUnidadesTotales + unidades;
-        final newBruto = active.pesoBrutoTotalKg + result.pesoBrutoKg;
-        final newTara = active.taraTotalKg + result.taraAplicadaKg;
-        final newNeto = active.pesoNetoTotalKg + result.pesoNetoKg;
-
-        await (db.update(db.recepcionesUva)..where((t) => t.id.equals(active.id)))
-            .write(
-          RecepcionesUvaCompanion(
-            cantidadUnidadesTotales: Value(newUnits),
-            pesoBrutoTotalKg: Value(newBruto),
-            taraTotalKg: Value(newTara),
-            pesoNetoTotalKg: Value(newNeto),
-            updatedAt: Value(now),
-          ),
-        );
-
-        await enqueueOutbox(
-          db,
-          entidadNombre: 'pesadas_recepcion',
-          entidadId: pesadaId,
-          operacion: 'CREATE',
-          payload: {
-            'id': pesadaId,
-            'recepcion_uva_id': active.id,
-            'numero_pesada': nextNum,
-            'peso_neto_kg': result.pesoNetoKg,
-          },
-        );
-      });
-
+    final ok = await vm.addWeighing(
+      activeReception: active,
+      inputPesoKg: inputPeso,
+      unidades: unidades,
+      taraReferenciaKg: tara,
+    );
+    if (ok) {
       _pesoCtrl.clear();
-    } on ArgumentError catch (e) {
-      setState(() => _error = e.message.toString());
     }
   }
 
   Future<void> _closeAndEncubarDialog(
-    AppDatabase db,
-    RecepcionUvaRow active,
+    GrapeReception active,
     int pesadasCount,
   ) async {
+    final vm = ref.read(receptionViewModelProvider.notifier);
     if (pesadasCount < 1) {
-      setState(() => _error = 'Registra al menos 1 pesada antes de cerrar la recepción.');
+      vm.setError('Registra al menos 1 pesada antes de cerrar la recepción.');
       return;
     }
 
-    final vessels = await (db.select(db.recipientes)
-          ..where((t) => t.isDeleted.equals(false) & t.estado.equals('DISPONIBLE')))
-        .get();
-    final profiles = await (db.select(db.parametrosFermentacion)
-          ..where((t) => t.isDeleted.equals(false)))
-        .get();
-
-    if (vessels.isEmpty || profiles.isEmpty || !mounted) {
-      setState(() => _error = 'Se necesita un recipiente DISPONIBLE y un perfil térmico.');
+    final options = await vm.loadEncubadoOptions();
+    if (options.vessels.isEmpty || options.profiles.isEmpty || !mounted) {
+      vm.setError('Se necesita un recipiente DISPONIBLE y un perfil térmico.');
       return;
     }
 
@@ -262,13 +256,14 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     final phCtrl = TextEditingController(text: '3.48');
     final acidezCtrl = TextEditingController(text: '5.9');
     final codigoCtrl = TextEditingController(
-      text: 'L-${active.variedadUva.substring(0, 2).toUpperCase()}-${DateTime.now().minute}',
+      text:
+          'L-${active.variedadUva.substring(0, 2).toUpperCase()}-${DateTime.now().minute}',
     );
     final mostoCtrl = TextEditingController(
       text: (active.pesoNetoTotalKg * 0.68).toStringAsFixed(1),
     );
-    var selectedVessel = vessels.first;
-    var selectedProfile = profiles.first;
+    var selectedVessel = options.vessels.first;
+    var selectedProfile = options.profiles.first;
 
     await showDialog<void>(
       context: context,
@@ -281,7 +276,9 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
               children: [
                 TextField(
                   controller: codigoCtrl,
-                  decoration: const InputDecoration(labelText: 'Código de Lote (ej. 2Ta26)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Código de Lote (ej. 2Ta26)',
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -289,15 +286,20 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                     Expanded(
                       child: TextField(
                         controller: brixCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: '°Brix [5–35]'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration:
+                            const InputDecoration(labelText: '°Brix [5–35]'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: phCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                         decoration: const InputDecoration(labelText: 'pH [2–5]'),
                       ),
                     ),
@@ -309,16 +311,22 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                     Expanded(
                       child: TextField(
                         controller: acidezCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Acidez (g/L)'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration:
+                            const InputDecoration(labelText: 'Acidez (g/L)'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: mostoCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Mosto (L)'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration:
+                            const InputDecoration(labelText: 'Mosto (L)'),
                       ),
                     ),
                   ],
@@ -326,33 +334,49 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: selectedVessel.id,
-                  decoration: const InputDecoration(labelText: 'Tanque / Recipiente'),
-                  items: vessels
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Tanque / Recipiente',
+                  ),
+                  items: options.vessels
                       .map(
                         (v) => DropdownMenuItem(
                           value: v.id,
-                          child: Text('${v.codigoRecipiente} (${v.capacidadLitros.toStringAsFixed(0)} L)'),
+                          child: Text(
+                            '${v.codigoRecipiente} (${v.capacidadLitros.toStringAsFixed(0)} L)',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),
                   onChanged: (id) => setModal(
-                    () => selectedVessel = vessels.firstWhere((v) => v.id == id),
+                    () => selectedVessel =
+                        options.vessels.firstWhere((v) => v.id == id),
                   ),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: selectedProfile.id,
-                  decoration: const InputDecoration(labelText: 'Perfil de Fermentación'),
-                  items: profiles
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Perfil de Fermentación',
+                  ),
+                  items: options.profiles
                       .map(
                         (p) => DropdownMenuItem(
                           value: p.id,
-                          child: Text(p.nombrePerfil),
+                          child: Text(
+                            p.nombrePerfil,
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
                         ),
                       )
                       .toList(),
                   onChanged: (id) => setModal(
-                    () => selectedProfile = profiles.firstWhere((p) => p.id == id),
+                    () => selectedProfile =
+                        options.profiles.firstWhere((p) => p.id == id),
                   ),
                 ),
               ],
@@ -380,62 +404,16 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                   return;
                 }
 
-                final now = DateTime.now().toUtc();
-                final loteId = uuidGenerator.v4();
-                await db.transaction(() async {
-                  await db.into(db.lotesVino).insert(
-                        LotesVinoCompanion.insert(
-                          id: loteId,
-                          createdAt: now,
-                          updatedAt: now,
-                          parametroFermentacionId: selectedProfile.id,
-                          recipienteActualId: Value(selectedVessel.id),
-                          codigoLote: codigo,
-                          anioCampana: now.year,
-                          variedadUva: active.variedadUva,
-                          etapaActual: 'FERMENTACION',
-                          rendimientoMostoLitros: Value(mosto),
-                          volumenActualLitros: mosto,
-                          fechaInicio: now,
-                        ),
-                      );
-                  await (db.update(db.recepcionesUva)
-                        ..where((t) => t.id.equals(active.id)))
-                      .write(
-                    RecepcionesUvaCompanion(
-                      loteVinoId: Value(loteId),
-                      brixIngreso: Value(brix),
-                      phIngreso: Value(ph),
-                      acidezIngresoGl: Value(acidez),
-                      estadoSanitario: const Value('Sano'),
-                      estado: const Value('CERRADA'),
-                      updatedAt: Value(now),
-                    ),
-                  );
-                  await (db.update(db.recipientes)
-                        ..where((t) => t.id.equals(selectedVessel.id)))
-                      .write(
-                    RecipientesCompanion(
-                      volumenOcupadoLitros: Value(
-                        (selectedVessel.volumenOcupadoLitros + mosto)
-                            .clamp(0.0, selectedVessel.capacidadLitros),
-                      ),
-                      estado: const Value('OCUPADO'),
-                      updatedAt: Value(now),
-                    ),
-                  );
-                  await enqueueOutbox(
-                    db,
-                    entidadNombre: 'lotes_vino',
-                    entidadId: loteId,
-                    operacion: 'CREATE',
-                    payload: {
-                      'id': loteId,
-                      'codigo_lote': codigo,
-                      'volumen_actual_litros': mosto,
-                    },
-                  );
-                });
+                await vm.closeAndEncubar(
+                  activeReception: active,
+                  vessel: selectedVessel,
+                  profile: selectedProfile,
+                  codigoLote: codigo,
+                  brix: brix,
+                  ph: ph,
+                  acidez: acidez,
+                  mostoLitros: mosto,
+                );
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Confirmar Encubado'),
@@ -446,218 +424,641 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final db = ref.watch(appDatabaseProvider);
-    final userId = ref.watch(authProvider).currentUser?.id ?? DemoSeedService.enologoId;
+  Future<void> _openNewMaturityDialog() async {
+    final vm = ref.read(receptionViewModelProvider.notifier);
+    final parcelas = await vm.loadParcelas();
+    if (parcelas.isEmpty || !mounted) return;
 
-    return StreamBuilder<List<RecepcionUvaRow>>(
-      stream: (db.select(db.recepcionesUva)
-            ..where((t) => t.isDeleted.equals(false))
-            ..orderBy([(t) => OrderingTerm.desc(t.fechaRecepcion)]))
-          .watch(),
-      builder: (context, snap) {
-        final all = snap.data ?? const <RecepcionUvaRow>[];
-        final active = all.where((r) => r.estado == 'EN_PESAJE').firstOrNull;
-        final closed = all.where((r) => r.estado == 'CERRADA').toList();
+    final isChief = ref.read(authProvider).isChiefEnologist;
+    var selectedParcela = parcelas.first;
+    final brixCtrl = TextEditingController(text: '23.5');
+    final phCtrl = TextEditingController(text: '3.45');
+    final acidezCtrl = TextEditingController(text: '6.0');
+    final sanitarioCtrl = TextEditingController(text: 'Óptimo — Sin botritis');
+    final obsCtrl = TextEditingController();
+    var autorizado = false;
+    String? dialogError;
 
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (active == null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.scale, size: 42, color: AppTheme.winePrimary),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Sin recepción activa en báscula',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Inicia una planilla RB 06 para registrar pesadas por tandas de cajas o tachos en SQLite WAL.',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: () => _openNewReceptionDialog(db, userId),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Nueva Recepción RB 06'),
-                      ),
-                    ],
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => AlertDialog(
+          title: const Text('Nuevo Muestreo de Madurez'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedParcela.id,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor / Parcela',
+                  ),
+                  items: parcelas
+                      .map(
+                        (p) => DropdownMenuItem(
+                          value: p.id,
+                          child: Text(
+                            '${p.codigoParcela} (${p.variedadPrincipal})',
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (id) => setModal(
+                    () => selectedParcela =
+                        parcelas.firstWhere((p) => p.id == id),
                   ),
                 ),
-              )
-            else
-              StreamBuilder<List<PesadaRecepcionRow>>(
-                stream: (db.select(db.pesadasRecepcion)
-                      ..where((t) => t.recepcionUvaId.equals(active.id))
-                      ..orderBy([(t) => OrderingTerm.desc(t.numeroPesada)]))
-                    .watch(),
-                builder: (context, pesSnap) {
-                  final pesadas = pesSnap.data ?? const <PesadaRecepcionRow>[];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Card(
-                        color: AppTheme.winePrimary,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'RB 06 ACTIVA • ${active.variedadUva}',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${pesadas.length} pesadas | ${active.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                '${active.cantidadUnidadesTotales} unidades • ${active.modoPesaje}',
-                                style: const TextStyle(color: Colors.white70),
-                              ),
-                            ],
-                          ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: brixCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: '°Brix [5–35]',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    flex: 2,
-                                    child: TextField(
-                                      controller: _pesoCtrl,
-                                      keyboardType:
-                                          const TextInputType.numberWithOptions(decimal: true),
-                                      onSubmitted: (_) => _addWeighing(db, active),
-                                      decoration: InputDecoration(
-                                        labelText: active.modoPesaje == 'BALANZA_TARADA_NETO'
-                                            ? 'Peso Neto (kg)'
-                                            : 'Peso Bruto (kg)',
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _unidadesCtrl,
-                                      keyboardType: TextInputType.number,
-                                      decoration: const InputDecoration(labelText: 'Uds'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _taraCustomCtrl,
-                                      keyboardType:
-                                          const TextInputType.numberWithOptions(decimal: true),
-                                      decoration: const InputDecoration(labelText: 'Tara kg'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  _error!,
-                                  style: const TextStyle(
-                                    color: AppTheme.statusCritical,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: FilledButton.icon(
-                                      onPressed: () => _addWeighing(db, active),
-                                      icon: const Icon(Icons.add_circle_outline),
-                                      label: const Text('Agregar Pesada'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  OutlinedButton.icon(
-                                    onPressed: () => _closeAndEncubarDialog(
-                                      db,
-                                      active,
-                                      pesadas.length,
-                                    ),
-                                    icon: const Icon(Icons.check),
-                                    label: const Text('Encubar'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: phCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'pH [2–5]',
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      ...pesadas.map(
-                        (p) => Card(
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: AppTheme.winePrimary.withValues(alpha: 0.12),
-                              child: Text('#${p.numeroPesada}'),
-                            ),
-                            title: Text(
-                              '${p.pesoNetoKg.toStringAsFixed(2)} kg netos',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              'Bruto: ${p.pesoBrutoKg.toStringAsFixed(2)} kg | Tara: ${p.taraAplicadaKg.toStringAsFixed(2)} kg | ${p.unidadesEnPesada} uds',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            const SizedBox(height: 20),
-            Text(
-              'Recepciones cerradas',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: acidezCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
                   ),
+                  decoration: const InputDecoration(
+                    labelText: 'Acidez total (g/L)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: sanitarioCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Estado sanitario',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: obsCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Observaciones (opcional)',
+                  ),
+                ),
+                if (isChief) ...[
+                  const SizedBox(height: 6),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Autorizar cosecha inmediatamente'),
+                    value: autorizado,
+                    onChanged: (v) => setModal(() => autorizado = v),
+                  ),
+                ],
+                if (dialogError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-            ...closed.map(
-              (r) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.verified, color: AppTheme.statusOk),
-                  title: Text(
-                    '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text(
-                    '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}',
-                  ),
-                ),
-              ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final brix =
+                    double.tryParse(brixCtrl.text.replaceAll(',', '.')) ?? -1;
+                final ph =
+                    double.tryParse(phCtrl.text.replaceAll(',', '.')) ?? -1;
+                final acidez =
+                    double.tryParse(acidezCtrl.text.replaceAll(',', '.')) ?? 0;
+
+                final err = await vm.recordMaturitySample(
+                  parcela: selectedParcela,
+                  brix: brix,
+                  ph: ph,
+                  acidezTotalGl: acidez,
+                  estadoSanitario: sanitarioCtrl.text,
+                  autorizadoCosecha: autorizado,
+                  observaciones: obsCtrl.text,
+                );
+                if (err != null) {
+                  setModal(() => dialogError = err);
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Guardar Muestreo'),
             ),
           ],
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final receptionsAsync = ref.watch(receptionsStreamProvider);
+    final samples =
+        ref.watch(maturitySamplesStreamProvider).value ?? const <MaturitySample>[];
+    final sampleById = {for (final s in samples) s.id: s};
+    final linkedSampleIds = (receptionsAsync.value ?? const <GrapeReception>[])
+        .where((r) => r.muestreoMadurezId != null)
+        .map((r) => r.muestreoMadurezId!)
+        .toSet();
+    final vmState = ref.watch(receptionViewModelProvider);
+    final isChief = ref.watch(authProvider).isChiefEnologist;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          child: SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(
+                value: 0,
+                label: Text('Pesaje RB 06'),
+                icon: Icon(Icons.scale),
+              ),
+              ButtonSegment(
+                value: 1,
+                label: Text('Madurez'),
+                icon: Icon(Icons.biotech),
+              ),
+            ],
+            selected: {_sectionIndex},
+            onSelectionChanged: (s) => setState(() => _sectionIndex = s.first),
+          ),
+        ),
+        Expanded(
+          child: _sectionIndex == 0
+              ? receptionsAsync.when(
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) =>
+                      Center(child: Text('Error al cargar recepciones: $err')),
+                  data: (all) {
+                    final active =
+                        all.where((r) => r.estado == 'EN_PESAJE').firstOrNull;
+                    final closed =
+                        all.where((r) => r.estado == 'CERRADA').toList();
+
+                    return ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        if (active == null)
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.scale,
+                                    size: 42,
+                                    color: AppTheme.winePrimary,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text(
+                                    'Sin recepción activa en báscula',
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'Inicia una planilla RB 06 para registrar pesadas por tandas de cajas o tachos en SQLite WAL.',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  FilledButton.icon(
+                                    onPressed: _openNewReceptionDialog,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Nueva Recepción RB 06'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          _ActiveReceptionSection(
+                            active: active,
+                            maturityNote: _maturityNote(
+                              active.muestreoMadurezId,
+                              sampleById,
+                            ),
+                            weighings: ref
+                                    .watch(receptionWeighingsProvider(active.id))
+                                    .value ??
+                                const <ReceptionWeighing>[],
+                            pesoCtrl: _pesoCtrl,
+                            unidadesCtrl: _unidadesCtrl,
+                            taraCustomCtrl: _taraCustomCtrl,
+                            errorMessage: vmState.errorMessage,
+                            isBusy: vmState.isBusy,
+                            onAddWeighing: () => _addWeighing(active),
+                            onCloseAndEncubar: (count) =>
+                                _closeAndEncubarDialog(active, count),
+                          ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Recepciones cerradas',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                        ),
+                        const SizedBox(height: 8),
+                        ...closed.map(
+                          (r) {
+                            final note = _maturityNote(
+                              r.muestreoMadurezId,
+                              sampleById,
+                            );
+                            return Card(
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.verified,
+                                  color: AppTheme.statusOk,
+                                ),
+                                title: Text(
+                                  '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}${note != null ? '\n$note' : ''}',
+                                ),
+                                isThreeLine: note != null,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    );
+                  },
+                )
+              : _MaturityTab(
+                  isChief: isChief,
+                  linkedSampleIds: linkedSampleIds,
+                  onAddSample: _openNewMaturityDialog,
+                  onToggleAuthorize: (sample) async {
+                    final err = await ref
+                        .read(receptionViewModelProvider.notifier)
+                        .setHarvestAuthorization(
+                          sampleId: sample.id,
+                          authorized: !sample.autorizadoCosecha,
+                        );
+                    if (err != null && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(err)),
+                      );
+                    }
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  static String? _maturityNote(
+    String? muestreoId,
+    Map<String, MaturitySample> sampleById,
+  ) {
+    if (muestreoId == null) return null;
+    final s = sampleById[muestreoId];
+    if (s == null) return 'Muestreo vinculado';
+    if (!s.autorizadoCosecha) {
+      return 'Muestreo vinculado · Revocado posteriormente';
+    }
+    return 'Muestreo autorizado: ${s.gradosBrix.toStringAsFixed(1)} °Brix';
+  }
+}
+
+class _MaturityTab extends ConsumerWidget {
+  const _MaturityTab({
+    required this.isChief,
+    required this.linkedSampleIds,
+    required this.onAddSample,
+    required this.onToggleAuthorize,
+  });
+
+  final bool isChief;
+  final Set<String> linkedSampleIds;
+  final VoidCallback onAddSample;
+  final ValueChanged<MaturitySample> onToggleAuthorize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final samplesAsync = ref.watch(maturitySamplesStreamProvider);
+    final samples = samplesAsync.value ?? const <MaturitySample>[];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        FilledButton.icon(
+          onPressed: onAddSample,
+          icon: const Icon(Icons.add),
+          label: const Text('Nuevo Muestreo de Madurez'),
+        ),
+        const SizedBox(height: 12),
+        if (samples.isEmpty)
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.biotech, color: AppTheme.winePrimary),
+              title: Text('Sin muestreos registrados'),
+              subtitle: Text(
+                'Registra °Brix, pH y acidez en parcela para autorizar vendimia.',
+              ),
+            ),
+          )
+        else
+          ...samples.map(
+            (s) => Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${s.codigoParcela} • ${s.variedadUva}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                        Chip(
+                          label: Text(
+                            s.autorizadoCosecha
+                                ? 'Cosecha autorizada'
+                                : 'Pendiente',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          backgroundColor: s.autorizadoCosecha
+                              ? AppTheme.statusOk.withValues(alpha: 0.14)
+                              : AppTheme.statusWarning.withValues(alpha: 0.14),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${s.gradosBrix.toStringAsFixed(1)} °Brix • pH ${s.ph.toStringAsFixed(2)} • Acidez ${s.acidezTotalGl.toStringAsFixed(1)} g/L',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${s.estadoSanitario} • ${DateFormat('dd/MM/yyyy HH:mm').format(s.fechaMuestreo.toLocal())}',
+                      style: const TextStyle(color: Colors.black54, fontSize: 12),
+                    ),
+                    if (s.observaciones != null) ...[
+                      const SizedBox(height: 4),
+                      Text(s.observaciones!, style: const TextStyle(fontSize: 12)),
+                    ],
+                    if (linkedSampleIds.contains(s.id) || isChief) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (linkedSampleIds.contains(s.id))
+                            const Chip(
+                              avatar: Icon(Icons.link, size: 16),
+                              label: Text(
+                                'Vinculado a RB 06',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ),
+                          if (isChief)
+                            TextButton.icon(
+                              onPressed: () => onToggleAuthorize(s),
+                              icon: Icon(
+                                s.autorizadoCosecha
+                                    ? Icons.cancel_outlined
+                                    : Icons.verified_outlined,
+                              ),
+                              label: Text(
+                                s.autorizadoCosecha
+                                    ? 'Revocar autorización'
+                                    : 'Autorizar cosecha',
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ActiveReceptionSection extends StatelessWidget {
+  const _ActiveReceptionSection({
+    required this.active,
+    this.maturityNote,
+    required this.weighings,
+    required this.pesoCtrl,
+    required this.unidadesCtrl,
+    required this.taraCustomCtrl,
+    required this.errorMessage,
+    required this.isBusy,
+    required this.onAddWeighing,
+    required this.onCloseAndEncubar,
+  });
+
+  final GrapeReception active;
+  final String? maturityNote;
+  final List<ReceptionWeighing> weighings;
+  final TextEditingController pesoCtrl;
+  final TextEditingController unidadesCtrl;
+  final TextEditingController taraCustomCtrl;
+  final String? errorMessage;
+  final bool isBusy;
+  final VoidCallback onAddWeighing;
+  final ValueChanged<int> onCloseAndEncubar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          color: AppTheme.winePrimary,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'RB 06 ACTIVA • ${active.variedadUva}',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${weighings.length} pesadas | ${active.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  '${active.cantidadUnidadesTotales} unidades • ${active.modoPesaje}',
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                if (maturityNote != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    maturityNote!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: pesoCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onSubmitted: (_) => onAddWeighing(),
+                        decoration: InputDecoration(
+                          labelText: active.modoPesaje == 'BALANZA_TARADA_NETO'
+                              ? 'Peso Neto (kg)'
+                              : 'Peso Bruto (kg)',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: unidadesCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Uds'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: taraCustomCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(labelText: 'Tara kg'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMessage!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: isBusy ? null : onAddWeighing,
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text('Agregar Pesada'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: isBusy
+                          ? null
+                          : () => onCloseAndEncubar(weighings.length),
+                      icon: const Icon(Icons.check),
+                      label: const Text('Encubar'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ...weighings.map(
+          (p) => Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppTheme.winePrimary.withValues(alpha: 0.12),
+                child: Text('#${p.numeroPesada}'),
+              ),
+              title: Text(
+                '${p.pesoNetoKg.toStringAsFixed(2)} kg netos',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'Bruto: ${p.pesoBrutoKg.toStringAsFixed(2)} kg | Tara: ${p.taraAplicadaKg.toStringAsFixed(2)} kg | ${p.unidadesEnPesada} uds',
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,15 +1,11 @@
-import 'package:enology_mobile/core/database/app_database.dart';
+import 'package:enology_mobile/features/fermentation/domain/entities/fermentation_models.dart';
 import 'package:enology_mobile/features/fermentation/domain/fermentation_rule_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 3, 12, 0);
-  final profile = ParametroFermentacionRow(
+  const profile = FermentationProfile(
     id: 'p1',
-    syncStatus: 'SYNCED',
-    createdAt: now,
-    updatedAt: now,
-    isDeleted: false,
     nombrePerfil: 'Tinto Crianza',
     estiloVino: 'TINTO_CRIANZA',
     tempMinC: 22.0,
@@ -61,12 +57,8 @@ void main() {
 
   test('genera alertas de temperatura alta, baja y parada fermentativa en < 20 ms', () {
     final prev = [
-      MedicionFermentacionRow(
+      FermentationReading(
         id: 'm1',
-        syncStatus: 'SYNCED',
-        createdAt: now.subtract(const Duration(hours: 24)),
-        updatedAt: now.subtract(const Duration(hours: 24)),
-        isDeleted: false,
         loteVinoId: 'l1',
         usuarioId: 'u1',
         fechaMedicion: now.subtract(const Duration(hours: 24)),

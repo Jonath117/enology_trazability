@@ -2,6 +2,7 @@ using Enology.Application.Common.Interfaces;
 using Enology.Infrastructure.Persistence;
 using Enology.Infrastructure.Persistence.Repositories;
 using Enology.Infrastructure.Security;
+using Enology.Infrastructure.Sync;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,15 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+        services.AddScoped<IParametroFermentacionRepository, ParametroFermentacionRepository>();
+        services.AddScoped<IRecipienteRepository, RecipienteRepository>();
+        services.AddScoped<IProveedorParcelaRepository, ProveedorParcelaRepository>();
+        services.AddScoped<IMuestreoMadurezRepository, MuestreoMadurezRepository>();
+        services.AddScoped<IRecepcionUvaRepository, RecepcionUvaRepository>();
+        services.AddScoped<ILoteVinoRepository, LoteVinoRepository>();
+        services.AddScoped<IMedicionFermentacionRepository, MedicionFermentacionRepository>();
+        services.AddScoped<IAlertaOperativaRepository, AlertaOperativaRepository>();
+        services.AddScoped<ISyncProcessor, PostgresSyncProcessor>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 

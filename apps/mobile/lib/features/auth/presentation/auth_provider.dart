@@ -3,6 +3,11 @@ import 'package:enology_mobile/core/providers/database_provider.dart';
 import 'package:enology_mobile/features/auth/data/auth_service.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+const String kDefaultApiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://10.0.2.2:5000',
+);
+
 class AuthState {
   const AuthState({
     this.currentUser,
@@ -11,7 +16,7 @@ class AuthState {
     this.viaServer = false,
     this.statusMessage,
     this.errorMessage,
-    this.apiBaseUrl = 'http://10.0.2.2:5000',
+    this.apiBaseUrl = kDefaultApiBaseUrl,
   });
 
   final UsuarioRow? currentUser;
@@ -94,6 +99,18 @@ class AuthNotifier extends Notifier<AuthState> {
           ? 'Modo Offline-First activo (escritura en SQLite WAL + Outbox)'
           : 'Modo Online activo (intenta API .NET al autenticar)',
     );
+  }
+
+  Future<void> restoreSession() async {
+    final restored = await ref.read(authServiceProvider).restoreSavedSession();
+    if (restored != null) {
+      state = state.copyWith(
+        currentUser: restored.user,
+        viaServer: restored.viaServer,
+        statusMessage: restored.statusMessage,
+        clearError: true,
+      );
+    }
   }
 
   Future<void> logout() async {

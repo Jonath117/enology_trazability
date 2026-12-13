@@ -127,6 +127,25 @@ class DemoSeedService {
         ),
       );
 
+      await _db.into(_db.muestreosMadurez).insert(
+        MuestreosMadurezCompanion.insert(
+          id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaa001',
+          syncStatus: const Value('SYNCED'),
+          createdAt: day1,
+          updatedAt: day1,
+          proveedorParcelaId: parcelaTannatId,
+          usuarioId: enologoId,
+          fechaMuestreo: day1,
+          variedadUva: 'Tannat',
+          gradosBrix: 23.8,
+          ph: 3.45,
+          acidezTotalGl: 6.1,
+          estadoSanitario: 'Óptimo — Sin botritis',
+          autorizadoCosecha: const Value(true),
+          observaciones: const Value('Madurez fenólica completa en parcela alta'),
+        ),
+      );
+
       await _db.into(_db.parametrosFermentacion).insert(
         ParametrosFermentacionCompanion.insert(
           id: perfilTintoId,

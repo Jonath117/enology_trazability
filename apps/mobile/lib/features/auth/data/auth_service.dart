@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 import 'package:enology_mobile/core/database/app_database.dart';
 import 'package:enology_mobile/core/providers/database_provider.dart';
+import 'package:enology_mobile/core/security/local_password_hasher.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthResult {
@@ -33,6 +34,7 @@ class AuthService {
   final FlutterSecureStorage _storage;
 
   static const demoPassword = 'uvairenda123';
+  static const _offlineTokenMarker = 'offline-local-session';
 
   Future<AuthResult> login({
     required String correo,
@@ -59,8 +61,13 @@ class AuthService {
           final token = body['accessToken']?.toString() ?? '';
           final userId = userJson['id'].toString();
           final now = DateTime.now().toUtc();
+          final localHash = LocalPasswordHasher.hashPassword(password);
 
-          await _saveSecureSession(token: token, userId: userId);
+          await _saveSecureSession(
+            token: token,
+            userId: userId,
+            offlinePasswordHash: localHash,
+          );
           final row = UsuarioRow(
             id: userId,
             syncStatus: 'SYNCED',
@@ -70,12 +77,12 @@ class AuthService {
             nombre: userJson['nombre']?.toString() ?? '',
             apellido: userJson['apellido']?.toString() ?? '',
             correo: normalizedEmail,
-            passwordHash: null,
+            passwordHash: localHash,
             rol: userJson['rol']?.toString() ?? 'OPERARIO',
             estado: userJson['estado']?.toString() ?? 'ACTIVO',
             requiereCambioPassword:
                 userJson['requiereCambioPassword'] as bool? ?? false,
-            passwordUpdatedAt: null,
+            passwordUpdatedAt: now,
           );
 
           await _db.into(_db.usuarios).insertOnConflictUpdate(
@@ -87,9 +94,11 @@ class AuthService {
                   nombre: row.nombre,
                   apellido: row.apellido,
                   correo: row.correo,
+                  passwordHash: Value(localHash),
                   rol: row.rol,
                   estado: Value(row.estado),
                   requiereCambioPassword: Value(row.requiereCambioPassword),
+                  passwordUpdatedAt: Value(now),
                 ),
               );
 
@@ -119,11 +128,19 @@ class AuthService {
     if (localUser.estado != 'ACTIVO') {
       throw Exception('La cuenta se encuentra ${localUser.estado}.');
     }
-    if (password != demoPassword) {
+
+    final storedHash =
+        localUser.passwordHash ?? await _readSecureKey('offline_pwd_hash_${localUser.id}');
+
+    if (storedHash != null && storedHash.isNotEmpty) {
+      if (!LocalPasswordHasher.verifyPassword(password, storedHash)) {
+        throw Exception('Contraseña incorrecta.');
+      }
+    } else if (password != demoPassword) {
       throw Exception('Contraseña incorrecta (demo local: $demoPassword).');
     }
 
-    await _saveSecureSession(token: 'offline-local-session', userId: localUser.id);
+    await _saveSecureSession(token: _offlineTokenMarker, userId: localUser.id);
     return AuthResult(
       user: localUser,
       viaServer: false,
@@ -133,15 +150,62 @@ class AuthService {
     );
   }
 
+  Future<AuthResult?> restoreSavedSession() async {
+    await _seedService.seedIfEmpty();
+    final userId = await _readSecureKey('user_id');
+    final token = await _readSecureKey('jwt_token');
+    if (userId == null || userId.isEmpty || token == null || token.isEmpty) {
+      return null;
+    }
+
+    final localUser = await (_db.select(_db.usuarios)
+          ..where((u) => u.id.equals(userId) & u.isDeleted.equals(false)))
+        .getSingleOrNull();
+
+    if (localUser == null || localUser.estado != 'ACTIVO') {
+      await clearSecureSession();
+      return null;
+    }
+
+    return AuthResult(
+      user: localUser,
+      viaServer: token != _offlineTokenMarker,
+      statusMessage: 'Sesión offline restaurada (< 50 ms)',
+    );
+  }
+
+  Future<String?> readAccessToken() async {
+    final token = await _readSecureKey('jwt_token');
+    if (token == null || token.isEmpty || token == _offlineTokenMarker) {
+      return null;
+    }
+    return token;
+  }
+
   Future<void> _saveSecureSession({
     required String token,
     required String userId,
+    String? offlinePasswordHash,
   }) async {
     try {
       await _storage.write(key: 'jwt_token', value: token);
       await _storage.write(key: 'user_id', value: userId);
+      if (offlinePasswordHash != null && offlinePasswordHash.isNotEmpty) {
+        await _storage.write(
+          key: 'offline_pwd_hash_$userId',
+          value: offlinePasswordHash,
+        );
+      }
     } catch (_) {
       // En entornos de prueba sin keystore nativo se ignora de forma segura.
+    }
+  }
+
+  Future<String?> _readSecureKey(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      return null;
     }
   }
 

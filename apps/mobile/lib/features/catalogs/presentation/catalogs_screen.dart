@@ -1,9 +1,8 @@
-import 'package:drift/drift.dart' hide Column;
-import 'package:enology_mobile/core/database/app_database.dart';
-import 'package:enology_mobile/core/providers/database_provider.dart';
 import 'package:enology_mobile/core/theme/app_theme.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
-import 'package:flutter/material.dart';
+import 'package:enology_mobile/features/catalogs/domain/entities/catalog_models.dart';
+import 'package:enology_mobile/features/catalogs/presentation/viewmodels/catalogs_viewmodel.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CatalogsScreen extends ConsumerStatefulWidget {
@@ -16,12 +15,13 @@ class CatalogsScreen extends ConsumerStatefulWidget {
 class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
   int _sectionIndex = 0;
 
-  Future<void> _showNewVesselDialog(AppDatabase db) async {
+  Future<void> _showNewVesselDialog() async {
     final codeCtrl = TextEditingController();
     final capCtrl = TextEditingController(text: '2500');
     final unitsCtrl = TextEditingController(text: '1');
     var tipo = 'TANQUE_ACERO';
     var material = 'ACERO_INOX';
+    String? dialogError;
 
     await showDialog<void>(
       context: context,
@@ -31,6 +31,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: codeCtrl,
@@ -41,23 +42,76 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: tipo,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Tipo'),
                   items: const [
-                    DropdownMenuItem(value: 'TANQUE_ACERO', child: Text('Tanque Acero')),
-                    DropdownMenuItem(value: 'GRUPO_BARRICAS', child: Text('Grupo de Barricas')),
-                    DropdownMenuItem(value: 'CUBA_HORMIGON', child: Text('Cuba Hormigón')),
+                    DropdownMenuItem(
+                      value: 'TANQUE_ACERO',
+                      child: Text(
+                        'Tanque Acero',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'GRUPO_BARRICAS',
+                      child: Text(
+                        'Grupo de Barricas',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'CUBA_HORMIGON',
+                      child: Text(
+                        'Cuba de Hormigón',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                   ],
                   onChanged: (v) => setModalState(() => tipo = v!),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: material,
-                  decoration: const InputDecoration(labelText: 'Material / Roble'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Material / Roble',
+                  ),
                   items: const [
-                    DropdownMenuItem(value: 'ACERO_INOX', child: Text('Acero Inoxidable')),
-                    DropdownMenuItem(value: 'ROBLE_FRANCES', child: Text('Roble Francés')),
-                    DropdownMenuItem(value: 'ROBLE_AMERICANO', child: Text('Roble Americano')),
-                    DropdownMenuItem(value: 'ROBLE_MIXTO', child: Text('Roble Mixto')),
+                    DropdownMenuItem(
+                      value: 'ACERO_INOX',
+                      child: Text(
+                        'Acero Inoxidable',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ROBLE_FRANCES',
+                      child: Text(
+                        'Roble Francés',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ROBLE_AMERICANO',
+                      child: Text(
+                        'Roble Americano',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ROBLE_MIXTO',
+                      child: Text(
+                        'Roble Mixto',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                   ],
                   onChanged: (v) => setModalState(() => material = v!),
                 ),
@@ -65,14 +119,31 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 TextField(
                   controller: unitsCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Unidades (>= 1)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Unidades (>= 1)',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: capCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Capacidad total (L)'),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Capacidad total (L)',
+                  ),
                 ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -83,41 +154,21 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
             ),
             FilledButton(
               onPressed: () async {
-                final code = codeCtrl.text.trim();
-                final cap = double.tryParse(capCtrl.text) ?? 0;
-                final units = int.tryParse(unitsCtrl.text) ?? 0;
-                if (code.isEmpty || cap <= 0 || units < 1) return;
-
-                final id = uuidGenerator.v4();
-                final now = DateTime.now().toUtc();
-                await db.transaction(() async {
-                  await db.into(db.recipientes).insert(
-                        RecipientesCompanion.insert(
-                          id: id,
-                          createdAt: now,
-                          updatedAt: now,
-                          codigoRecipiente: code,
-                          tipo: tipo,
-                          materialRoble: material,
-                          cantidadUnidades: Value(units),
-                          capacidadLitros: cap,
-                        ),
-                      );
-                  await enqueueOutbox(
-                    db,
-                    entidadNombre: 'recipientes',
-                    entidadId: id,
-                    operacion: 'CREATE',
-                    payload: {
-                      'id': id,
-                      'codigo_recipiente': code,
-                      'tipo': tipo,
-                      'material_roble': material,
-                      'cantidad_unidades': units,
-                      'capacidad_litros': cap,
-                    },
-                  );
-                });
+                final err = await ref
+                    .read(catalogsViewModelProvider.notifier)
+                    .createVessel(
+                      codigo: codeCtrl.text,
+                      tipo: tipo,
+                      materialRoble: material,
+                      cantidadUnidades: int.tryParse(unitsCtrl.text) ?? 0,
+                      capacidadLitros:
+                          double.tryParse(capCtrl.text.replaceAll(',', '.')) ??
+                              -1,
+                    );
+                if (err != null) {
+                  setModalState(() => dialogError = err);
+                  return;
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Guardar'),
@@ -128,12 +179,14 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
     );
   }
 
-  Future<void> _showNewProfileDialog(AppDatabase db) async {
+  Future<void> _showNewProfileDialog() async {
     final nameCtrl = TextEditingController();
     final minCtrl = TextEditingController(text: '20.0');
     final maxCtrl = TextEditingController(text: '28.0');
     final deltaCtrl = TextEditingController(text: '4.0');
+    final freqCtrl = TextEditingController(text: '8');
     var estilo = 'TINTO_JOVEN';
+    String? dialogError;
 
     await showDialog<void>(
       context: context,
@@ -143,20 +196,70 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nombre del perfil'),
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del perfil',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: estilo,
-                  decoration: const InputDecoration(labelText: 'Estilo de vino'),
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Estilo de vino',
+                  ),
                   items: const [
-                    DropdownMenuItem(value: 'TINTO_JOVEN', child: Text('Tinto Joven')),
-                    DropdownMenuItem(value: 'TINTO_CRIANZA', child: Text('Tinto Crianza')),
-                    DropdownMenuItem(value: 'BLANCO', child: Text('Blanco')),
-                    DropdownMenuItem(value: 'ROSADO', child: Text('Rosado')),
+                    DropdownMenuItem(
+                      value: 'TINTO_JOVEN',
+                      child: Text(
+                        'Tinto Joven',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'TINTO_CRIANZA',
+                      child: Text(
+                        'Tinto Crianza',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'BLANCO',
+                      child: Text(
+                        'Blanco',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ROSADO',
+                      child: Text(
+                        'Rosado',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ESPUMOSO',
+                      child: Text(
+                        'Espumoso',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'DULCE_NATURAL',
+                      child: Text(
+                        'Dulce Natural',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
                   ],
                   onChanged: (v) => setModalState(() => estilo = v!),
                 ),
@@ -166,26 +269,65 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                     Expanded(
                       child: TextField(
                         controller: minCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'T. Mín (°C)'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'T. Mín (°C)',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         controller: maxCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'T. Máx (°C)'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'T. Máx (°C)',
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(
-                  controller: deltaCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Caída mín. densidad/día (g/L)'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: deltaCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Caída mín. g/L/día',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: freqCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Frec. (1–24 h)',
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -196,45 +338,239 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
             ),
             FilledButton(
               onPressed: () async {
-                final name = nameCtrl.text.trim();
-                final minT = double.tryParse(minCtrl.text) ?? -1;
-                final maxT = double.tryParse(maxCtrl.text) ?? -1;
-                final delta = double.tryParse(deltaCtrl.text) ?? 0;
-                if (name.isEmpty || minT < 0 || maxT > 45 || minT >= maxT || delta <= 0) {
+                final err = await ref
+                    .read(catalogsViewModelProvider.notifier)
+                    .createFermentationProfile(
+                      nombrePerfil: nameCtrl.text,
+                      estiloVino: estilo,
+                      tempMinC:
+                          double.tryParse(minCtrl.text.replaceAll(',', '.')) ??
+                              -1,
+                      tempMaxC:
+                          double.tryParse(maxCtrl.text.replaceAll(',', '.')) ??
+                              -1,
+                      deltaDensidadMinDiaria: double.tryParse(
+                            deltaCtrl.text.replaceAll(',', '.'),
+                          ) ??
+                          0,
+                      frecuenciaMedicionHoras:
+                          int.tryParse(freqCtrl.text) ?? 0,
+                    );
+                if (err != null) {
+                  setModalState(() => dialogError = err);
                   return;
                 }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-                final id = uuidGenerator.v4();
-                final now = DateTime.now().toUtc();
-                await db.transaction(() async {
-                  await db.into(db.parametrosFermentacion).insert(
-                        ParametrosFermentacionCompanion.insert(
-                          id: id,
-                          createdAt: now,
-                          updatedAt: now,
-                          nombrePerfil: name,
-                          estiloVino: estilo,
-                          tempMinC: minT,
-                          tempMaxC: maxT,
-                          deltaDensidadMinDiaria: delta,
-                          frecuenciaMedicionHoras: 8,
-                        ),
-                      );
-                  await enqueueOutbox(
-                    db,
-                    entidadNombre: 'parametros_fermentacion',
-                    entidadId: id,
-                    operacion: 'CREATE',
-                    payload: {
-                      'id': id,
-                      'nombre_perfil': name,
-                      'estilo_vino': estilo,
-                      'temp_min_c': minT,
-                      'temp_max_c': maxT,
-                      'delta_densidad_min_diaria': delta,
-                    },
-                  );
-                });
+  Future<void> _showNewUserDialog() async {
+    final nombreCtrl = TextEditingController();
+    final apellidoCtrl = TextEditingController();
+    final correoCtrl = TextEditingController();
+    final passwordCtrl = TextEditingController();
+    var rol = 'OPERARIO';
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Nuevo Usuario Operativo'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: nombreCtrl,
+                  decoration: const InputDecoration(labelText: 'Nombre'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: apellidoCtrl,
+                  decoration: const InputDecoration(labelText: 'Apellido'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: correoCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo electrónico',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: passwordCtrl,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Contraseña inicial (mín. 8)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: rol,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Rol operativo'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'OPERARIO',
+                      child: Text(
+                        'Operario de Planta',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ENOLOGO_JEFE',
+                      child: Text(
+                        'Enólogo Jefe',
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ],
+                  onChanged: (v) => setModalState(() => rol = v!),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final err = await ref
+                    .read(catalogsViewModelProvider.notifier)
+                    .createUser(
+                      nombre: nombreCtrl.text,
+                      apellido: apellidoCtrl.text,
+                      correo: correoCtrl.text,
+                      password: passwordCtrl.text,
+                      rol: rol,
+                    );
+                if (err != null) {
+                  setModalState(() => dialogError = err);
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Crear Usuario'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleUserStatus(ManagedUserItem user) async {
+    final err = await ref
+        .read(catalogsViewModelProvider.notifier)
+        .toggleUserStatus(user);
+    if (err != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err)),
+      );
+    }
+  }
+
+  Future<void> _showNewParcelaDialog() async {
+    final providerCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final locationCtrl = TextEditingController();
+    final varietyCtrl = TextEditingController(text: 'Tannat');
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Nueva Parcela / Proveedor'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: providerCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Proveedor / Viñedo',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Código Parcela (ej. PAR-SAM-03)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: locationCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Ubicación (ej. Samaipata - Sector Norte)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: varietyCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Variedad Principal (ej. Tannat)',
+                  ),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    dialogError!,
+                    style: const TextStyle(
+                      color: AppTheme.statusCritical,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final err = await ref
+                    .read(catalogsViewModelProvider.notifier)
+                    .createParcela(
+                      nombreProveedor: providerCtrl.text,
+                      codigoParcela: codeCtrl.text,
+                      ubicacionVinedo: locationCtrl.text,
+                      variedadPrincipal: varietyCtrl.text,
+                    );
+                if (err != null) {
+                  setModalState(() => dialogError = err);
+                  return;
+                }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Guardar'),
@@ -247,21 +583,46 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final db = ref.watch(appDatabaseProvider);
-    final isChief = ref.watch(authProvider).isChiefEnologist;
+    final auth = ref.watch(authProvider);
+    final isChief = auth.isChiefEnologist;
+    final activeSection = (!isChief && _sectionIndex > 2) ? 0 : _sectionIndex;
 
     return Scaffold(
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Recipientes'), icon: Icon(Icons.storage)),
-                ButtonSegment(value: 1, label: Text('Perfiles Térmicos'), icon: Icon(Icons.tune)),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  avatar: const Icon(Icons.storage, size: 18),
+                  label: const Text('Recipientes'),
+                  selected: activeSection == 0,
+                  onSelected: (_) => setState(() => _sectionIndex = 0),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.tune, size: 18),
+                  label: const Text('Perfiles'),
+                  selected: activeSection == 1,
+                  onSelected: (_) => setState(() => _sectionIndex = 1),
+                ),
+                ChoiceChip(
+                  avatar: const Icon(Icons.landscape_outlined, size: 18),
+                  label: const Text('Parcelas'),
+                  selected: activeSection == 2,
+                  onSelected: (_) => setState(() => _sectionIndex = 2),
+                ),
+                if (isChief)
+                  ChoiceChip(
+                    avatar: const Icon(Icons.group, size: 18),
+                    label: const Text('Usuarios'),
+                    selected: activeSection == 3,
+                    onSelected: (_) => setState(() => _sectionIndex = 3),
+                  ),
               ],
-              selected: {_sectionIndex},
-              onSelectionChanged: (s) => setState(() => _sectionIndex = s.first),
             ),
           ),
           if (!isChief)
@@ -278,112 +639,208 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                     Icon(Icons.lock_outline, size: 18),
                     SizedBox(width: 8),
                     Expanded(
-                      child: Text('Vista de solo lectura (alta reservada a ENOLOGO_JEFE).'),
+                      child: Text(
+                        'Vista de solo lectura (alta reservada a ENOLOGO_JEFE).',
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
           Expanded(
-            child: _sectionIndex == 0
-                ? StreamBuilder<List<RecipienteRow>>(
-                    stream: (db.select(db.recipientes)
-                          ..where((t) => t.isDeleted.equals(false))
-                          ..orderBy([(t) => OrderingTerm.asc(t.codigoRecipiente)]))
-                        .watch(),
-                    builder: (context, snap) {
-                      final items = snap.data ?? const <RecipienteRow>[];
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: items.length,
-                        itemBuilder: (context, idx) {
-                          final r = items[idx];
-                          final ratio = (r.volumenOcupadoLitros / r.capacidadLitros)
-                              .clamp(0.0, 1.0);
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        r.codigoRecipiente,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      Chip(
-                                        label: Text(r.estado),
-                                        backgroundColor: r.estado == 'OCUPADO'
-                                            ? AppTheme.winePrimary.withValues(alpha: 0.12)
-                                            : AppTheme.statusOk.withValues(alpha: 0.12),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    '${r.tipo} • ${r.materialRoble} • ${r.cantidadUnidades} ud(s)',
-                                    style: const TextStyle(color: Colors.black54),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  LinearProgressIndicator(value: ratio),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${r.volumenOcupadoLitros.toStringAsFixed(0)} / ${r.capacidadLitros.toStringAsFixed(0)} L',
-                                    style: Theme.of(context).textTheme.labelMedium,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  )
-                : StreamBuilder<List<ParametroFermentacionRow>>(
-                    stream: (db.select(db.parametrosFermentacion)
-                          ..where((t) => t.isDeleted.equals(false))
-                          ..orderBy([(t) => OrderingTerm.asc(t.nombrePerfil)]))
-                        .watch(),
-                    builder: (context, snap) {
-                      final items = snap.data ?? const <ParametroFermentacionRow>[];
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: items.length,
-                        itemBuilder: (context, idx) {
-                          final p = items[idx];
-                          return Card(
-                            child: ListTile(
-                              leading: const Icon(Icons.thermostat, color: AppTheme.winePrimary),
-                              title: Text(
-                                p.nombrePerfil,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              subtitle: Text(
-                                '${p.estiloVino} • Rango: ${p.tempMinC.toStringAsFixed(1)}–${p.tempMaxC.toStringAsFixed(1)} °C • Δ ≥ ${p.deltaDensidadMinDiaria} g/L/día',
-                              ),
-                              trailing: Text('c/${p.frecuenciaMedicionHoras}h'),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  ),
+            child: switch (activeSection) {
+              0 => _buildVesselsList(),
+              1 => _buildProfilesList(),
+              2 => _buildParcelasList(),
+              _ => _buildUsersList(auth.currentUser?.id),
+            },
           ),
         ],
       ),
       floatingActionButton: isChief
           ? FloatingActionButton.extended(
-              onPressed: () => _sectionIndex == 0
-                  ? _showNewVesselDialog(db)
-                  : _showNewProfileDialog(db),
+              onPressed: () => switch (activeSection) {
+                0 => _showNewVesselDialog(),
+                1 => _showNewProfileDialog(),
+                2 => _showNewParcelaDialog(),
+                _ => _showNewUserDialog(),
+              },
               icon: const Icon(Icons.add),
-              label: Text(_sectionIndex == 0 ? 'Nuevo Recipiente' : 'Nuevo Perfil'),
+              label: Text(
+                switch (activeSection) {
+                  0 => 'Nuevo Recipiente',
+                  1 => 'Nuevo Perfil',
+                  2 => 'Nueva Parcela',
+                  _ => 'Nuevo Usuario',
+                },
+              ),
             )
           : null,
+    );
+  }
+
+  Widget _buildVesselsList() {
+    final items = ref.watch(vesselsStreamProvider).value ?? const <VesselItem>[];
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: items.length,
+      itemBuilder: (context, idx) {
+        final r = items[idx];
+        final ratio =
+            (r.volumenOcupadoLitros / r.capacidadLitros).clamp(0.0, 1.0);
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        r.codigoRecipiente,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Chip(
+                      label: Text(r.estado),
+                      backgroundColor: r.estado == 'OCUPADO'
+                          ? AppTheme.winePrimary.withValues(alpha: 0.12)
+                          : AppTheme.statusOk.withValues(alpha: 0.12),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${r.tipo} • ${r.materialRoble} • ${r.cantidadUnidades} ud(s)',
+                  style: const TextStyle(color: Colors.black54),
+                ),
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: ratio),
+                const SizedBox(height: 4),
+                Text(
+                  '${r.volumenOcupadoLitros.toStringAsFixed(0)} / ${r.capacidadLitros.toStringAsFixed(0)} L',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildProfilesList() {
+    final items = ref.watch(profilesStreamProvider).value ??
+        const <FermentationProfileItem>[];
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: items.length,
+      itemBuilder: (context, idx) {
+        final p = items[idx];
+        return Card(
+          child: ListTile(
+            leading: const Icon(
+              Icons.thermostat,
+              color: AppTheme.winePrimary,
+            ),
+            title: Text(
+              p.nombrePerfil,
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text(
+              '${p.estiloVino} • Rango: ${p.tempMinC.toStringAsFixed(1)}–${p.tempMaxC.toStringAsFixed(1)} °C • Δ ≥ ${p.deltaDensidadMinDiaria} g/L/día',
+            ),
+            trailing: Text('c/${p.frecuenciaMedicionHoras}h'),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildParcelasList() {
+    final parcelas =
+        ref.watch(parcelasStreamProvider).value ?? const <ParcelaCatalogItem>[];
+    if (parcelas.isEmpty) {
+      return const Center(
+        child: Text('No hay proveedores ni parcelas registradas.'),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: parcelas.length,
+      itemBuilder: (context, idx) {
+        final p = parcelas[idx];
+        return Card(
+          child: ListTile(
+            leading: const Icon(
+              Icons.landscape_outlined,
+              color: AppTheme.winePrimary,
+            ),
+            title: Text(
+              '${p.codigoParcela} • ${p.variedadPrincipal}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text('${p.nombreProveedor}\n${p.ubicacionVinedo}'),
+            isThreeLine: true,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildUsersList(String? currentUserId) {
+    final users =
+        ref.watch(usersStreamProvider).value ?? const <ManagedUserItem>[];
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: users.length,
+      itemBuilder: (context, idx) {
+        final u = users[idx];
+        final isSelf = u.id == currentUserId;
+        final isActive = u.estado == 'ACTIVO';
+        return Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: isActive
+                  ? AppTheme.winePrimary.withValues(alpha: 0.12)
+                  : Colors.black12,
+              child: Icon(
+                u.rol == 'ENOLOGO_JEFE'
+                    ? Icons.verified_user
+                    : Icons.engineering,
+                color: isActive ? AppTheme.winePrimary : Colors.black45,
+              ),
+            ),
+            title: Text(
+              '${u.nombre} ${u.apellido}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text('${u.correo}\n${u.rol} • ${u.estado}'),
+            isThreeLine: true,
+            trailing: isSelf
+                ? const Chip(label: Text('Actual'))
+                : IconButton(
+                    tooltip:
+                        isActive ? 'Desactivar usuario' : 'Reactivar usuario',
+                    onPressed: () => _toggleUserStatus(u),
+                    icon: Icon(
+                      isActive
+                          ? Icons.person_off_outlined
+                          : Icons.person_add_alt_1_outlined,
+                      color: isActive
+                          ? AppTheme.statusCritical
+                          : AppTheme.statusOk,
+                    ),
+                  ),
+          ),
+        );
+      },
     );
   }
 }

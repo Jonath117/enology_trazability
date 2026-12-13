@@ -11,11 +11,33 @@ services:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - enology_pgdata:/var/lib/postgresql/data
+      - ./postgres/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+      - ./postgres/002_dev_seed.sql:/docker-entrypoint-initdb.d/002_dev_seed.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-enology_admin} -d ${POSTGRES_DB:-enology_dev}"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  api:
+    build:
+      context: ../services
+      dockerfile: api/Dockerfile
+    container_name: enology-api-dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=${POSTGRES_DB:-enology_dev};Username=${POSTGRES_USER:-enology_admin};Password=${POSTGRES_PASSWORD:-enology_dev_password_change_me}
+      Jwt__Issuer: ${JWT_ISSUER:-Enology.Api}
+      Jwt__Audience: ${JWT_AUDIENCE:-Enology.Mobile}
+      Jwt__SecretKey: ${JWT_SECRET_KEY:-DEV_ONLY_ENOLOGY_TRACEABILITY_JWT_SECRET_KEY_2026_DO_NOT_USE_IN_PROD}
+      Jwt__ExpirationMinutes: ${JWT_EXPIRATION_MINUTES:-480}
+    ports:
+      - "${API_PORT:-5000}:8080"
 
 volumes:
   enology_pgdata:

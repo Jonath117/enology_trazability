@@ -243,61 +243,47 @@ class CatalogsRepositoryImpl implements CatalogsRepository {
     required String apiBaseUrl,
     String? accessToken,
   }) async {
-    var id = uuidGenerator.v4();
-    var syncStatus = 'PENDING';
+    if (accessToken == null || accessToken.isEmpty) {
+      throw const RemoteRejectedException(
+        'Crear usuarios requiere una sesión online activa con el servidor.',
+      );
+    }
+
+    final remoteRes = await _remote.createUser(
+      apiBaseUrl: apiBaseUrl,
+      token: accessToken,
+      nombre: nombre,
+      apellido: apellido,
+      correo: correo,
+      password: password,
+      rol: rol,
+    );
+    if (remoteRes == null || remoteRes['id'] == null) {
+      throw const RemoteRejectedException(
+        'No se pudo conectar con la API para crear el usuario. Verifica tu conexión e intenta nuevamente.',
+      );
+    }
+
+    final id = remoteRes['id'].toString();
     final now = DateTime.now().toUtc();
     final localHash = LocalPasswordHasher.hashPassword(password);
 
-    if (accessToken != null && accessToken.isNotEmpty) {
-      final remoteRes = await _remote.createUser(
-        apiBaseUrl: apiBaseUrl,
-        token: accessToken,
-        nombre: nombre,
-        apellido: apellido,
-        correo: correo,
-        password: password,
-        rol: rol,
-      );
-      if (remoteRes != null && remoteRes['id'] != null) {
-        id = remoteRes['id'].toString();
-        syncStatus = 'SYNCED';
-      }
-    }
-
-    await _db.transaction(() async {
-      await _db.into(_db.usuarios).insert(
-            UsuariosCompanion.insert(
-              id: id,
-              syncStatus: Value(syncStatus),
-              createdAt: now,
-              updatedAt: now,
-              nombre: nombre,
-              apellido: apellido,
-              correo: correo,
-              passwordHash: Value(localHash),
-              rol: rol,
-              estado: const Value('ACTIVO'),
-              requiereCambioPassword: const Value(false),
-              passwordUpdatedAt: Value(now),
-            ),
-          );
-      if (syncStatus == 'PENDING') {
-        await enqueueOutbox(
-          _db,
-          entidadNombre: 'usuarios',
-          entidadId: id,
-          operacion: 'CREATE',
-          payload: {
-            'id': id,
-            'nombre': nombre,
-            'apellido': apellido,
-            'correo': correo,
-            'rol': rol,
-            'estado': 'ACTIVO',
-          },
+    await _db.into(_db.usuarios).insertOnConflictUpdate(
+          UsuariosCompanion.insert(
+            id: id,
+            syncStatus: const Value('SYNCED'),
+            createdAt: now,
+            updatedAt: now,
+            nombre: nombre,
+            apellido: apellido,
+            correo: correo,
+            passwordHash: Value(localHash),
+            rol: rol,
+            estado: const Value('ACTIVO'),
+            requiereCambioPassword: const Value(false),
+            passwordUpdatedAt: Value(now),
+          ),
         );
-      }
-    });
   }
 
   @override

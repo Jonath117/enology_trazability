@@ -15,6 +15,7 @@ public sealed class PostgresSyncProcessor(
 {
     private static readonly Dictionary<string, int> TopologicalOrder = new(StringComparer.Ordinal)
     {
+        ["usuarios"] = 0,
         ["parametros_fermentacion"] = 1,
         ["recipientes"] = 2,
         ["proveedores_parcelas"] = 3,
@@ -23,8 +24,7 @@ public sealed class PostgresSyncProcessor(
         ["recepciones_uva"] = 6,
         ["pesadas_recepcion"] = 7,
         ["mediciones_fermentacion"] = 8,
-        ["alertas_operativas"] = 9,
-        ["usuarios"] = 10
+        ["alertas_operativas"] = 9
     };
 
     private static readonly (string Table, string SelectSql)[] PullTables =

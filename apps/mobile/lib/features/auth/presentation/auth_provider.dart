@@ -29,6 +29,8 @@ class AuthState {
 
   bool get isChiefEnologist => currentUser?.rol == 'ENOLOGO_JEFE';
 
+  bool get hasOnlineSession => !isOfflineMode && viaServer;
+
   AuthState copyWith({
     UsuarioRow? currentUser,
     bool clearUser = false,
@@ -94,7 +96,6 @@ class AuthNotifier extends Notifier<AuthState> {
   void toggleOfflineMode(bool offline) {
     state = state.copyWith(
       isOfflineMode: offline,
-      viaServer: offline ? false : state.viaServer,
       statusMessage: offline
           ? 'Modo Offline-First activo (escritura en SQLite WAL + Outbox)'
           : 'Modo Online activo (intenta API .NET al autenticar)',

@@ -438,6 +438,14 @@ class SyncLocalDatasource {
         final existing = await (_db.select(_db.usuarios)
               ..where((t) => t.id.equals(id)))
             .getSingleOrNull();
+        final correo = j['correo'].toString().trim().toLowerCase();
+        final existingByEmail = await (_db.select(_db.usuarios)
+              ..where((t) => t.correo.lower().equals(correo)))
+            .getSingleOrNull();
+        if (existingByEmail != null && existingByEmail.id != id) {
+          // Evita abortar toda la transacción pull si existe un usuario huérfano local con el mismo correo.
+          break;
+        }
         await _db.into(_db.usuarios).insertOnConflictUpdate(
               UsuariosCompanion.insert(
                 id: id,

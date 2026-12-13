@@ -24,7 +24,14 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     await ref.read(syncViewModelProvider.notifier).syncNow();
     if (!mounted) return;
     final syncState = ref.read(syncViewModelProvider);
-    final msg = syncState.errorMessage ?? syncState.lastResult?.message;
+    final result = syncState.lastResult;
+    var msg = syncState.errorMessage ?? result?.message;
+    if (syncState.errorMessage == null &&
+        result != null &&
+        result.rejectedDetails.isNotEmpty) {
+      final first = result.rejectedDetails.first;
+      msg = '${result.message}. ${first.entityName}: ${first.reason}';
+    }
     if (msg != null && msg.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
@@ -235,6 +242,50 @@ class _DashboardTab extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
+                if (syncState.lastResult != null &&
+                    syncState.lastResult!.rejectedDetails.isNotEmpty) ...[
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppTheme.statusCritical.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Detalle de rechazos:',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.statusCritical,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ...syncState.lastResult!.rejectedDetails
+                            .take(5)
+                            .map(
+                              (item) => Padding(
+                                padding: const EdgeInsets.only(bottom: 2),
+                                child: Text(
+                                  '• ${item.entityName}: ${item.reason} (${item.code})',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
+                        if (syncState.lastResult!.rejectedDetails.length > 5)
+                          Text(
+                            '+ ${syncState.lastResult!.rejectedDetails.length - 5} rechazo(s) más',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 FilledButton.icon(
                   onPressed: syncState.isSyncing
                       ? null

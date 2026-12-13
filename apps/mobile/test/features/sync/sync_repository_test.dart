@@ -182,4 +182,66 @@ void main() {
     expect(outboxRow.reintentos, equals(1));
     expect(outboxRow.ultimoError, contains('SYNC_FORBIDDEN_ROLE'));
   });
+
+  test('SyncLocalDatasource omite usuario entrante si correo colisiona con otro id local y aplica el resto del pull', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+
+    await DemoSeedService(db).seedIfEmpty();
+    final now = DateTime.utc(2026, 12, 5, 1, 0);
+    const localOrphanId = 'aaaaaaaa-1111-4111-8111-111111111199';
+    const serverUserId = 'bbbbbbbb-2222-4222-8222-222222222299';
+    const newVesselId = 'cccccccc-3333-4333-8333-333333333399';
+
+    await db.into(db.usuarios).insert(
+          UsuariosCompanion.insert(
+            id: localOrphanId,
+            createdAt: now,
+            updatedAt: now,
+            nombre: 'Maria',
+            apellido: 'Local',
+            correo: 'maria@gmail.com',
+            rol: 'OPERARIO',
+          ),
+        );
+
+    final local = SyncLocalDatasource(db);
+    final applied = await local.applyPulledEntities({
+      'usuarios': [
+        {
+          'id': serverUserId,
+          'created_at': now.toIso8601String(),
+          'updated_at': now.toIso8601String(),
+          'is_deleted': false,
+          'nombre': 'Maria',
+          'apellido': 'Server',
+          'correo': 'maria@gmail.com',
+          'rol': 'OPERARIO',
+          'estado': 'ACTIVO',
+          'requiere_cambio_password': false,
+        },
+      ],
+      'recipientes': [
+        {
+          'id': newVesselId,
+          'created_at': now.toIso8601String(),
+          'updated_at': now.toIso8601String(),
+          'is_deleted': false,
+          'codigo_recipiente': 'TQ-PULL-99',
+          'tipo': 'TANQUE_ACERO',
+          'material_roble': 'ACERO_INOX',
+          'cantidad_unidades': 1,
+          'capacidad_litros': 2000.0,
+          'volumen_ocupado_litros': 0.0,
+          'estado': 'DISPONIBLE',
+        },
+      ],
+    });
+
+    expect(applied, equals(2));
+    final vessels = await (db.select(db.recipientes)
+          ..where((v) => v.id.equals(newVesselId)))
+        .get();
+    expect(vessels, hasLength(1));
+  });
 }

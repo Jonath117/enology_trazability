@@ -1,4 +1,5 @@
 import 'package:enology_mobile/core/theme/app_theme.dart';
+import 'package:enology_mobile/core/widgets/status_chip.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/reception/domain/entities/reception_models.dart';
 import 'package:enology_mobile/features/reception/presentation/viewmodels/reception_viewmodel.dart';
@@ -632,33 +633,50 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                         all.where((r) => r.estado == 'CERRADA').toList();
 
                     return ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppSpacing.margin),
                       children: [
                         if (active == null)
                           Card(
+                            margin: EdgeInsets.zero,
                             child: Padding(
-                              padding: const EdgeInsets.all(20),
+                              padding: const EdgeInsets.all(AppSpacing.lg),
                               child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Icon(
-                                    Icons.scale,
-                                    size: 42,
-                                    color: AppTheme.winePrimary,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'Sin recepción activa en báscula',
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
+                                  Center(
+                                    child: Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryFixed,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadii.card,
+                                        ),
+                                      ),
+                                      child: const Icon(
+                                        Icons.scale,
+                                        size: 26,
+                                        color: AppColors.primary,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 6),
-                                  const Text(
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Text(
+                                    'Sin recepción activa en báscula',
+                                    textAlign: TextAlign.center,
+                                    style: AppTypography.headlineSm.copyWith(
+                                      color: AppColors.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.xs),
+                                  Text(
                                     'Inicia una planilla RB 06 para registrar pesadas por tandas de cajas o tachos en SQLite WAL.',
                                     textAlign: TextAlign.center,
+                                    style: AppTypography.bodyMd.copyWith(
+                                      color: AppColors.onSurfaceVariant,
+                                    ),
                                   ),
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: AppSpacing.md),
                                   FilledButton.icon(
                                     onPressed: _openNewReceptionDialog,
                                     icon: const Icon(Icons.add),
@@ -688,15 +706,14 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                             onCloseAndEncubar: (count) =>
                                 _closeAndEncubarDialog(active, count),
                           ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: AppSpacing.lg),
                         Text(
                           'Recepciones cerradas',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                          style: AppTypography.headlineSm.copyWith(
+                            color: AppColors.onSurface,
+                          ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         ...closed.map(
                           (r) {
                             final note = _maturityNote(
@@ -707,16 +724,20 @@ class _ReceptionScreenState extends ConsumerState<ReceptionScreen> {
                               child: ListTile(
                                 leading: const Icon(
                                   Icons.verified,
-                                  color: AppTheme.statusOk,
+                                  color: AppColors.statusOk,
                                 ),
                                 title: Text(
                                   '${r.variedadUva} — ${r.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
+                                  style: AppTypography.labelLg.copyWith(
+                                    fontFeatures: AppTypography.tabularNumbers,
                                   ),
                                 ),
                                 subtitle: Text(
                                   '${r.cantidadUnidadesTotales} uds • Brix: ${r.brixIngreso?.toStringAsFixed(1) ?? '-'} • pH: ${r.phIngreso?.toStringAsFixed(2) ?? '-'} • ${DateFormat('dd/MM HH:mm').format(r.fechaRecepcion.toLocal())}${note != null ? '\n$note' : ''}',
+                                  style: AppTypography.bodySm.copyWith(
+                                    color: AppColors.onSurfaceVariant,
+                                    fontFeatures: AppTypography.tabularNumbers,
+                                  ),
                                 ),
                                 isThreeLine: note != null,
                               ),
@@ -814,54 +835,60 @@ class _MaturityTab extends ConsumerWidget {
                         Expanded(
                           child: Text(
                             '${s.codigoParcela} • ${s.variedadUva}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
+                            style: AppTypography.labelLg.copyWith(
+                              color: AppColors.onSurface,
                             ),
                           ),
                         ),
-                        Chip(
-                          label: Text(
-                            s.autorizadoCosecha
-                                ? 'Cosecha autorizada'
-                                : 'Pendiente',
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                          backgroundColor: s.autorizadoCosecha
-                              ? AppTheme.statusOk.withValues(alpha: 0.14)
-                              : AppTheme.statusWarning.withValues(alpha: 0.14),
+                        const SizedBox(width: AppSpacing.sm),
+                        StatusChip(
+                          label: s.autorizadoCosecha
+                              ? 'Cosecha autorizada'
+                              : 'Pendiente',
+                          icon: s.autorizadoCosecha
+                              ? Icons.verified_outlined
+                              : Icons.schedule_outlined,
+                          tone: s.autorizadoCosecha
+                              ? StatusTone.ok
+                              : StatusTone.warning,
+                          compact: true,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       '${s.gradosBrix.toStringAsFixed(1)} °Brix • pH ${s.ph.toStringAsFixed(2)} • Acidez ${s.acidezTotalGl.toStringAsFixed(1)} g/L',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: AppTypography.labelLg.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontFeatures: AppTypography.tabularNumbers,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${s.estadoSanitario} • ${DateFormat('dd/MM/yyyy HH:mm').format(s.fechaMuestreo.toLocal())}',
-                      style: const TextStyle(color: Colors.black54, fontSize: 12),
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        fontFeatures: AppTypography.tabularNumbers,
+                      ),
                     ),
                     if (s.observaciones != null) ...[
-                      const SizedBox(height: 4),
-                      Text(s.observaciones!, style: const TextStyle(fontSize: 12)),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(s.observaciones!, style: AppTypography.bodySm),
                     ],
                     if (linkedSampleIds.contains(s.id) || isChief) ...[
-                      const SizedBox(height: 6),
+                      const SizedBox(height: AppSpacing.sm),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (linkedSampleIds.contains(s.id))
-                            const Chip(
-                              avatar: Icon(Icons.link, size: 16),
-                              label: Text(
-                                'Vinculado a RB 06',
-                                style: TextStyle(fontSize: 11),
-                              ),
+                            const StatusChip(
+                              label: 'Vinculado a RB 06',
+                              icon: Icons.link,
+                              tone: StatusTone.tertiary,
+                              compact: true,
                             ),
                           if (isChief)
                             TextButton.icon(
@@ -920,52 +947,53 @@ class _ActiveReceptionSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          color: AppTheme.winePrimary,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'RB 06 ACTIVA • ${active.variedadUva}',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${weighings.length} pesadas | ${active.pesoNetoTotalKg.toStringAsFixed(2)} kg netos',
-                  style: const TextStyle(
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.primaryDeep,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'RB 06 ACTIVA • ${active.variedadUva}',
+                style: AppTypography.labelMd.copyWith(color: Colors.white70),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${active.pesoNetoTotalKg.toStringAsFixed(2)} kg',
+                  style: AppTypography.displayMetric.copyWith(
                     color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${weighings.length} pesadas • ${active.cantidadUnidadesTotales} unidades • ${active.modoPesaje}',
+                style: AppTypography.bodySm.copyWith(
+                  color: Colors.white70,
+                  fontFeatures: AppTypography.tabularNumbers,
+                ),
+              ),
+              if (maturityNote != null) ...[
+                const SizedBox(height: AppSpacing.xs),
                 Text(
-                  '${active.cantidadUnidadesTotales} unidades • ${active.modoPesaje}',
-                  style: const TextStyle(color: Colors.white70),
+                  maturityNote!,
+                  style: AppTypography.labelSm.copyWith(color: Colors.white),
                 ),
-                if (maturityNote != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    maturityNote!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         Card(
+          margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -986,7 +1014,7 @@ class _ActiveReceptionSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.gutter),
                     Expanded(
                       child: TextField(
                         controller: unidadesCtrl,
@@ -994,7 +1022,7 @@ class _ActiveReceptionSection extends StatelessWidget {
                         decoration: const InputDecoration(labelText: 'Uds'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.gutter),
                     Expanded(
                       child: TextField(
                         controller: taraCustomCtrl,
@@ -1007,16 +1035,15 @@ class _ActiveReceptionSection extends StatelessWidget {
                   ],
                 ),
                 if (errorMessage != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpacing.sm),
                   Text(
                     errorMessage!,
-                    style: const TextStyle(
-                      color: AppTheme.statusCritical,
-                      fontWeight: FontWeight.w600,
+                    style: AppTypography.labelMd.copyWith(
+                      color: AppColors.statusCritical,
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 Row(
                   children: [
                     Expanded(
@@ -1026,7 +1053,7 @@ class _ActiveReceptionSection extends StatelessWidget {
                         label: const Text('Agregar Pesada'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.gutter),
                     OutlinedButton.icon(
                       onPressed: isBusy
                           ? null
@@ -1040,20 +1067,32 @@ class _ActiveReceptionSection extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: AppSpacing.md),
         ...weighings.map(
           (p) => Card(
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: AppTheme.winePrimary.withValues(alpha: 0.12),
-                child: Text('#${p.numeroPesada}'),
+                backgroundColor: AppColors.primaryFixed,
+                child: Text(
+                  '#${p.numeroPesada}',
+                  style: AppTypography.labelMd.copyWith(
+                    color: AppColors.onPrimaryFixed,
+                    fontFeatures: AppTypography.tabularNumbers,
+                  ),
+                ),
               ),
               title: Text(
                 '${p.pesoNetoKg.toStringAsFixed(2)} kg netos',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: AppTypography.labelLg.copyWith(
+                  fontFeatures: AppTypography.tabularNumbers,
+                ),
               ),
               subtitle: Text(
                 'Bruto: ${p.pesoBrutoKg.toStringAsFixed(2)} kg | Tara: ${p.taraAplicadaKg.toStringAsFixed(2)} kg | ${p.unidadesEnPesada} uds',
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                  fontFeatures: AppTypography.tabularNumbers,
+                ),
               ),
             ),
           ),

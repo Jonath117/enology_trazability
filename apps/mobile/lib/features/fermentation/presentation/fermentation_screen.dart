@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:enology_mobile/core/theme/app_theme.dart';
+import 'package:enology_mobile/core/widgets/status_chip.dart';
 import 'package:enology_mobile/features/fermentation/domain/entities/fermentation_models.dart';
 import 'package:enology_mobile/features/fermentation/domain/fermentation_rule_engine.dart';
 import 'package:enology_mobile/features/fermentation/presentation/viewmodels/fermentation_viewmodel.dart';
@@ -187,15 +188,26 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
                       .toList(),
                   onChanged: (v) => setState(() => _selectedLoteId = v),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Perfil: ${profile.nombrePerfil} • Rango seguro: ${profile.tempMinC.toStringAsFixed(1)}–${profile.tempMaxC.toStringAsFixed(1)} °C',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.winePrimary,
-                      ),
+                const SizedBox(height: AppSpacing.sm),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: AppSpacing.sm,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    'Perfil: ${profile.nombrePerfil} • Rango seguro: ${profile.tempMinC.toStringAsFixed(1)}–${profile.tempMaxC.toStringAsFixed(1)} °C',
+                    style: AppTypography.labelMd.copyWith(
+                      color: AppColors.primaryDeep,
+                      fontFeatures: AppTypography.tabularNumbers,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSpacing.md),
                 _BivariateChartCard(
                   readings: readings,
                   profile: profile,
@@ -409,13 +421,25 @@ class _FermentationScreenState extends ConsumerState<FermentationScreen> {
                       ),
                       title: Text(
                         'D: ${m.densidadGl.toStringAsFixed(1)} g/L  |  T: ${m.temperaturaC.toStringAsFixed(1)} °C',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: AppTypography.labelLg.copyWith(
+                          fontFeatures: AppTypography.tabularNumbers,
+                        ),
                       ),
                       subtitle: Text(
                         '${DateFormat('dd/MM/yyyy HH:mm').format(m.fechaMedicion.toLocal())}${m.observaciones != null ? ' • ${m.observaciones}' : ''}',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                          fontFeatures: AppTypography.tabularNumbers,
+                        ),
                       ),
-                      trailing:
-                          m.frioActivado ? const Chip(label: Text('S/Frío')) : null,
+                      trailing: m.frioActivado
+                          ? const StatusChip(
+                              label: 'S/Frío',
+                              icon: Icons.ac_unit,
+                              tone: StatusTone.pendingSync,
+                              compact: true,
+                            )
+                          : null,
                     ),
                   ),
                 ),
@@ -446,7 +470,15 @@ class _LotAlertCard extends StatelessWidget {
         : (isCritical ? AppTheme.statusCritical : AppTheme.statusWarning);
 
     return Card(
-      color: isResolved ? null : accentColor.withValues(alpha: 0.08),
+      color: isResolved ? null : accentColor.withValues(alpha: 0.10),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        side: BorderSide(
+          color: isResolved
+              ? AppColors.border
+              : accentColor.withValues(alpha: 0.35),
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -459,35 +491,39 @@ class _LotAlertCard extends StatelessWidget {
                       ? Icons.check_circle_outline
                       : Icons.warning_amber_rounded,
                   color: accentColor,
+                  size: 20,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: Text(
                     '${alert.tipoAlerta} • ${alert.severidad}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
-                    ),
+                    style: AppTypography.labelLg.copyWith(color: accentColor),
                   ),
                 ),
-                Chip(
-                  label: Text(isResolved ? 'Atendida' : 'Pendiente'),
-                  backgroundColor: accentColor.withValues(alpha: 0.14),
+                const SizedBox(width: AppSpacing.xs),
+                StatusChip(
+                  label: isResolved ? 'Atendida' : 'Pendiente',
+                  tone: isResolved
+                      ? StatusTone.ok
+                      : (isCritical ? StatusTone.critical : StatusTone.warning),
+                  compact: true,
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(alert.mensaje),
+            const SizedBox(height: AppSpacing.xs),
+            Text(alert.mensaje, style: AppTypography.bodyMd),
             const SizedBox(height: 2),
             Text(
               'Acción: ${alert.accionSugerida}',
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
             if (!isResolved && onResolve != null) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: AppSpacing.sm),
               SizedBox(
                 height: 48,
-                child: FilledButton.tonalIcon(
+                child: OutlinedButton.icon(
                   onPressed: onResolve,
                   icon: const Icon(Icons.task_alt),
                   label: const Text('Marcar atendida'),
@@ -612,10 +648,20 @@ class _BivariateChartCard extends StatelessWidget {
                           LineChartData(
                             minY: 985,
                             maxY: 1150,
-                            gridData: const FlGridData(show: true),
+                            gridData: FlGridData(
+                              show: true,
+                              getDrawingHorizontalLine: (_) => const FlLine(
+                                color: AppColors.border,
+                                strokeWidth: 1,
+                              ),
+                              getDrawingVerticalLine: (_) => const FlLine(
+                                color: AppColors.border,
+                                strokeWidth: 1,
+                              ),
+                            ),
                             lineTouchData: LineTouchData(
                               touchTooltipData: LineTouchTooltipData(
-                                getTooltipColor: (_) => Colors.black87,
+                                getTooltipColor: (_) => AppColors.inverseSurface,
                                 getTooltipItems: (touchedSpots) {
                                   return touchedSpots.map((spot) {
                                     final idx = spot.spotIndex;
@@ -627,18 +673,22 @@ class _BivariateChartCard extends StatelessWidget {
                                       return LineTooltipItem(
                                         '${DateFormat('dd/MM HH:mm').format(r.fechaMedicion.toLocal())}\nD: ${r.densidadGl.toStringAsFixed(1)} g/L',
                                         const TextStyle(
-                                          color: Colors.white,
+                                          color: AppColors.inverseOnSurface,
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
+                                          fontFeatures:
+                                              AppTypography.tabularNumbers,
                                         ),
                                       );
                                     }
                                     return LineTooltipItem(
                                       'T: ${r.temperaturaC.toStringAsFixed(1)} °C',
                                       const TextStyle(
-                                        color: Colors.orangeAccent,
+                                        color: Color(0xFFFCD34D),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
+                                        fontFeatures:
+                                            AppTypography.tabularNumbers,
                                       ),
                                     );
                                   }).toList();
@@ -649,8 +699,8 @@ class _BivariateChartCard extends StatelessWidget {
                               horizontalLines: [
                                 HorizontalLine(
                                   y: tempToY(profile.tempMaxC),
-                                  color: AppTheme.statusCritical
-                                      .withValues(alpha: 0.6),
+                                  color: AppColors.statusCritical
+                                      .withValues(alpha: 0.7),
                                   strokeWidth: 1.5,
                                   dashArray: [6, 4],
                                   label: HorizontalLineLabel(
@@ -662,7 +712,8 @@ class _BivariateChartCard extends StatelessWidget {
                                 ),
                                 HorizontalLine(
                                   y: tempToY(profile.tempMinC),
-                                  color: Colors.blueGrey.withValues(alpha: 0.6),
+                                  color: AppColors.statusOffline
+                                      .withValues(alpha: 0.6),
                                   strokeWidth: 1.5,
                                   dashArray: [6, 4],
                                 ),
@@ -688,7 +739,12 @@ class _BivariateChartCard extends StatelessWidget {
                                       meta: meta,
                                       child: Text(
                                         val.toInt().toString(),
-                                        style: const TextStyle(fontSize: 10),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.onSurfaceVariant,
+                                          fontFeatures:
+                                              AppTypography.tabularNumbers,
+                                        ),
                                       ),
                                     );
                                   },
@@ -712,7 +768,9 @@ class _BivariateChartCard extends StatelessWidget {
                                         '${yToTemp(val).toStringAsFixed(0)}°',
                                         style: const TextStyle(
                                           fontSize: 10,
-                                          color: AppTheme.statusWarning,
+                                          color: AppColors.statusWarning,
+                                          fontFeatures:
+                                              AppTypography.tabularNumbers,
                                         ),
                                       ),
                                     );
@@ -744,7 +802,12 @@ class _BivariateChartCard extends StatelessWidget {
                                       child: Text(
                                         DateFormat(sameDay ? 'HH:mm' : 'dd/MM')
                                             .format(dt),
-                                        style: const TextStyle(fontSize: 10),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.onSurfaceVariant,
+                                          fontFeatures:
+                                              AppTypography.tabularNumbers,
+                                        ),
                                       ),
                                     );
                                   },

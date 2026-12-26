@@ -1,4 +1,7 @@
 import 'package:enology_mobile/core/theme/app_theme.dart';
+import 'package:enology_mobile/core/widgets/metric_tile.dart';
+import 'package:enology_mobile/core/widgets/offline_sync_banner.dart';
+import 'package:enology_mobile/core/widgets/status_chip.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/catalogs/presentation/catalogs_screen.dart';
 import 'package:enology_mobile/features/dashboard/domain/entities/dashboard_models.dart';
@@ -53,44 +56,53 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 12,
+        titleSpacing: AppSpacing.md,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Bodega Uvairenda',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.headlineSm.copyWith(
+                color: AppColors.onSurface,
+              ),
             ),
             Text(
               '${auth.currentUser?.nombre ?? ''} (${auth.currentUser?.rol ?? ''})',
-              style: Theme.of(context).textTheme.labelSmall,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: ActionChip(
-              avatar: Icon(
-                auth.isOfflineMode ? Icons.cloud_off : Icons.cloud_done,
-                size: 16,
-                color: auth.isOfflineMode
-                    ? AppTheme.statusWarning
-                    : AppTheme.statusOk,
-              ),
-              label: Text(
-                auth.isOfflineMode
-                    ? 'Offline ($pendingCount)'
-                    : 'Online ($pendingCount)',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              onPressed: () => ref
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              onTap: () => ref
                   .read(authProvider.notifier)
                   .toggleOfflineMode(!auth.isOfflineMode),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Center(
+                  child: StatusChip(
+                    label: auth.isOfflineMode
+                        ? 'Offline ($pendingCount)'
+                        : 'Online ($pendingCount)',
+                    icon: auth.isOfflineMode
+                        ? Icons.cloud_off_outlined
+                        : Icons.cloud_done_outlined,
+                    tone: auth.isOfflineMode
+                        ? StatusTone.offline
+                        : StatusTone.ok,
+                    compact: true,
+                  ),
+                ),
+              ),
             ),
           ),
           IconButton(
@@ -111,32 +123,51 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
           ),
         ],
       ),
-      body: IndexedStack(index: _selectedIndex, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Panel',
+      body: Column(
+        children: [
+          OfflineSyncBanner(
+            isOffline: auth.isOfflineMode,
+            isSyncing: syncState.isSyncing,
+            pendingCount: pendingCount,
+            onTap: _handleSyncPressed,
           ),
-          NavigationDestination(
-            icon: Icon(Icons.scale_outlined),
-            selectedIcon: Icon(Icons.scale),
-            label: 'Recepción',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.thermostat_outlined),
-            selectedIcon: Icon(Icons.thermostat),
-            label: 'Fermentación',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Catálogos',
+          Expanded(
+            child: IndexedStack(index: _selectedIndex, children: pages),
           ),
         ],
+      ),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: AppColors.border, width: 1),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard),
+              label: 'Panel',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.scale_outlined),
+              selectedIcon: Icon(Icons.scale),
+              label: 'Recepción',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.thermostat_outlined),
+              selectedIcon: Icon(Icons.thermostat),
+              label: 'Fermentación',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: 'Catálogos',
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -157,64 +188,78 @@ class _DashboardTab extends ConsumerWidget {
         ref.watch(pendingAlertsProvider).value ?? const <ActiveAlertItem>[];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.margin),
       children: [
-        if (auth.statusMessage != null)
+        if (auth.statusMessage != null) ...[
           Card(
-            color: AppTheme.winePrimary.withValues(alpha: 0.08),
+            margin: EdgeInsets.zero,
+            color: AppColors.primary.withValues(alpha: 0.08),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              side: BorderSide(
+                color: AppColors.primary.withValues(alpha: 0.22),
+              ),
+            ),
             child: ListTile(
               leading: Icon(
                 auth.isOfflineMode ? Icons.offline_pin : Icons.sync,
-                color: AppTheme.winePrimary,
+                color: AppColors.primary,
               ),
               title: Text(
                 auth.statusMessage!,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: AppTypography.labelLg.copyWith(
+                  color: AppColors.primaryDeep,
+                ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Persistencia transaccional SQLite WAL + sync_outbox activa',
+                style: AppTypography.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
               ),
             ),
           ),
-        const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
+        ],
         Row(
           children: [
             Expanded(
-              child: _KpiCard(
+              child: MetricTile(
                 label: 'Lotes Activos',
                 value: '$activeLotsCount',
-                icon: Icons.water_drop,
-                color: AppTheme.winePrimary,
+                icon: Icons.water_drop_outlined,
+                accentColor: AppColors.primary,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.gutter),
             Expanded(
-              child: _KpiCard(
+              child: MetricTile(
                 label: 'Alertas Edge',
                 value: '${alerts.length}',
                 icon: Icons.warning_amber_rounded,
-                color: alerts.isEmpty
-                    ? AppTheme.statusOk
-                    : AppTheme.statusCritical,
+                accentColor: alerts.isEmpty
+                    ? AppColors.statusOk
+                    : AppColors.statusCritical,
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpacing.gutter),
             Expanded(
-              child: _KpiCard(
+              child: MetricTile(
                 label: 'Cola Outbox',
                 value: '$pendingCount',
                 icon: Icons.upload_rounded,
-                color: pendingCount == 0
-                    ? AppTheme.statusOk
-                    : AppTheme.statusWarning,
+                accentColor: pendingCount == 0
+                    ? AppColors.statusOk
+                    : AppColors.statusPendingSync,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         Card(
+          margin: EdgeInsets.zero,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -225,10 +270,10 @@ class _DashboardTab extends ConsumerWidget {
                           ? Icons.sync_problem
                           : Icons.cloud_sync_outlined,
                       color: syncState.errorMessage != null
-                          ? AppTheme.statusCritical
-                          : AppTheme.winePrimary,
+                          ? AppColors.statusCritical
+                          : AppColors.primary,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         syncState.errorMessage ??
@@ -236,32 +281,35 @@ class _DashboardTab extends ConsumerWidget {
                             (pendingCount == 0
                                 ? 'Cola Outbox al día con PostgreSQL'
                                 : '$pendingCount cambio(s) locales listos para sincronizar'),
-                        style: const TextStyle(fontSize: 13),
+                        style: AppTypography.bodyMd.copyWith(
+                          color: AppColors.onSurface,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 if (syncState.lastResult != null &&
                     syncState.lastResult!.rejectedDetails.isNotEmpty) ...[
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppTheme.statusCritical.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
+                      color: AppColors.statusCritical.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(AppRadii.control),
+                      border: Border.all(
+                        color: AppColors.statusCritical.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Detalle de rechazos:',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.statusCritical,
+                          style: AppTypography.labelMd.copyWith(
+                            color: AppColors.statusCritical,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppSpacing.xs),
                         ...syncState.lastResult!.rejectedDetails
                             .take(5)
                             .map(
@@ -269,22 +317,21 @@ class _DashboardTab extends ConsumerWidget {
                                 padding: const EdgeInsets.only(bottom: 2),
                                 child: Text(
                                   '• ${item.entityName}: ${item.reason} (${item.code})',
-                                  style: const TextStyle(fontSize: 12),
+                                  style: AppTypography.bodySm,
                                 ),
                               ),
                             ),
                         if (syncState.lastResult!.rejectedDetails.length > 5)
                           Text(
                             '+ ${syncState.lastResult!.rejectedDetails.length - 5} rechazo(s) más',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                            style: AppTypography.labelSm.copyWith(
+                              color: AppColors.statusCritical,
                             ),
                           ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
                 FilledButton.icon(
                   onPressed: syncState.isSyncing
@@ -302,13 +349,12 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.lg),
         Text(
           'Accesos rápidos de bodega',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: AppTypography.headlineSm.copyWith(color: AppColors.onSurface),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         Row(
           children: [
             Expanded(
@@ -318,7 +364,7 @@ class _DashboardTab extends ConsumerWidget {
                 label: const Text('Pesaje RB 06'),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: AppSpacing.gutter),
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () => onNavigateTab(2),
@@ -328,62 +374,81 @@ class _DashboardTab extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: AppSpacing.lg),
         Text(
           'Alertas operativas activas (Edge)',
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: AppTypography.headlineSm.copyWith(color: AppColors.onSurface),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpacing.sm),
         if (alerts.isEmpty)
           const Card(
+            margin: EdgeInsets.zero,
             child: ListTile(
-              leading: Icon(Icons.check_circle, color: AppTheme.statusOk),
+              leading: Icon(Icons.check_circle, color: AppColors.statusOk),
               title: Text('Sin alertas activas'),
               subtitle: Text('Todos los tanques operan dentro de rango.'),
             ),
           )
         else
-          ...alerts.map(
-            (a) => Card(
-              color: a.severidad == 'CRITICA'
-                  ? AppTheme.statusCritical.withValues(alpha: 0.08)
-                  : AppTheme.statusWarning.withValues(alpha: 0.1),
+          ...alerts.map((a) {
+            final isCritical = a.severidad == 'CRITICA';
+            final accent = isCritical
+                ? AppColors.statusCritical
+                : AppColors.statusWarning;
+            return Card(
+              color: accent.withValues(alpha: 0.10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadii.card),
+                side: BorderSide(color: accent.withValues(alpha: 0.35)),
+              ),
               child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.warning_rounded,
-                          color: a.severidad == 'CRITICA'
-                              ? AppTheme.statusCritical
-                              : AppTheme.statusWarning,
-                        ),
-                        const SizedBox(width: 8),
+                        Icon(Icons.warning_rounded, color: accent, size: 20),
+                        const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
-                            '${a.tipoAlerta} (${a.severidad})',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            a.tipoAlerta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.labelLg.copyWith(
+                              color: accent,
+                            ),
                           ),
                         ),
-                        Text(
-                          DateFormat('dd/MM HH:mm')
-                              .format(a.fechaGeneracion.toLocal()),
-                          style: Theme.of(context).textTheme.labelSmall,
+                        const SizedBox(width: AppSpacing.xs),
+                        StatusChip(
+                          label: a.severidad,
+                          tone: isCritical
+                              ? StatusTone.critical
+                              : StatusTone.warning,
+                          compact: true,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(a.mensaje),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      DateFormat('dd/MM HH:mm')
+                          .format(a.fechaGeneracion.toLocal()),
+                      style: AppTypography.labelSm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                        fontFeatures: AppTypography.tabularNumbers,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(a.mensaje, style: AppTypography.bodyMd),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       'Acción: ${a.accionSugerida}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                      style: AppTypography.labelLg.copyWith(
+                        color: AppColors.onSurface,
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: AppSpacing.sm),
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
@@ -397,49 +462,9 @@ class _DashboardTab extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
-          ),
+            );
+          }),
       ],
-    );
-  }
-}
-
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold, color: color),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

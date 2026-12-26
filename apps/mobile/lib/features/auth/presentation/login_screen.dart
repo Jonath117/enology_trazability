@@ -43,80 +43,99 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
+                margin: EdgeInsets.zero,
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.wine_bar_rounded,
-                        size: 52,
-                        color: AppTheme.winePrimary,
+                      Center(
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryFixed,
+                            borderRadius: BorderRadius.circular(AppRadii.card),
+                          ),
+                          child: const Icon(
+                            Icons.wine_bar_rounded,
+                            size: 28,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.md),
                       Text(
                         'Control Enológico Uvairenda',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.winePrimary,
-                            ),
+                        style: AppTypography.headlineLg.copyWith(
+                          color: AppColors.primaryDeep,
+                        ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Arquitectura Móvil Offline-First & Edge Computing',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.black54,
-                            ),
+                        style: AppTypography.bodyMd.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
                           'Simular Modo Sin Red (Offline-First)',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                          style: AppTypography.labelLg,
                         ),
                         subtitle: Text(
                           auth.isOfflineMode
                               ? 'Autentica directo contra SQLite WAL local'
                               : 'Intenta validar contra API .NET y respalda en SQLite',
+                          style: AppTypography.bodySm.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                          ),
                         ),
                         value: auth.isOfflineMode,
                         onChanged: (v) =>
                             ref.read(authProvider.notifier).toggleOfflineMode(v),
                       ),
-                      const Divider(height: 24),
+                      const Divider(height: AppSpacing.lg),
                       Text(
                         'Acceso rápido de demostración:',
-                        style: Theme.of(context).textTheme.labelLarge,
+                        style: AppTypography.labelLg.copyWith(
+                          color: AppColors.onSurface,
+                        ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
                         children: [
                           ActionChip(
-                            avatar: const Icon(Icons.verified_user, size: 18),
+                            avatar: const Icon(
+                              Icons.verified_user,
+                              size: 18,
+                              color: AppColors.primary,
+                            ),
                             label: const Text('Enóloga Jefe'),
                             onPressed: () => _fillDemoUser('enologo@uvairenda.bo'),
                           ),
                           ActionChip(
-                            avatar: const Icon(Icons.engineering, size: 18),
+                            avatar: const Icon(
+                              Icons.engineering,
+                              size: 18,
+                              color: AppColors.onSurfaceVariant,
+                            ),
                             label: const Text('Operario Planta'),
                             onPressed: () => _fillDemoUser('operario@uvairenda.bo'),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.md),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
@@ -125,7 +144,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           prefixIcon: Icon(Icons.email_outlined),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpacing.sm),
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
@@ -146,23 +165,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                       if (auth.errorMessage != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpacing.sm),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppTheme.statusCritical.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            auth.errorMessage!,
-                            style: const TextStyle(
-                              color: AppTheme.statusCritical,
-                              fontWeight: FontWeight.w600,
+                            color: AppColors.statusCritical
+                                .withValues(alpha: 0.10),
+                            borderRadius:
+                                BorderRadius.circular(AppRadii.control),
+                            border: Border.all(
+                              color: AppColors.statusCritical
+                                  .withValues(alpha: 0.30),
                             ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 18,
+                                color: AppColors.statusCritical,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  auth.errorMessage!,
+                                  style: AppTypography.labelMd.copyWith(
+                                    color: AppColors.statusCritical,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                      const SizedBox(height: 20),
+                      const SizedBox(height: AppSpacing.lg),
                       FilledButton.icon(
                         onPressed: auth.isLoading ? null : _submit,
                         icon: auth.isLoading

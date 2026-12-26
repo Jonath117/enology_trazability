@@ -1,4 +1,5 @@
 import 'package:enology_mobile/core/theme/app_theme.dart';
+import 'package:enology_mobile/core/widgets/status_chip.dart';
 import 'package:enology_mobile/features/auth/presentation/auth_provider.dart';
 import 'package:enology_mobile/features/catalogs/domain/entities/catalog_models.dart';
 import 'package:enology_mobile/features/catalogs/presentation/viewmodels/catalogs_viewmodel.dart';
@@ -163,7 +164,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                       cantidadUnidades: int.tryParse(unitsCtrl.text) ?? 0,
                       capacidadLitros:
                           double.tryParse(capCtrl.text.replaceAll(',', '.')) ??
-                              -1,
+                          -1,
                     );
                 if (err != null) {
                   setModalState(() => dialogError = err);
@@ -345,16 +346,16 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                       estiloVino: estilo,
                       tempMinC:
                           double.tryParse(minCtrl.text.replaceAll(',', '.')) ??
-                              -1,
+                          -1,
                       tempMaxC:
                           double.tryParse(maxCtrl.text.replaceAll(',', '.')) ??
-                              -1,
-                      deltaDensidadMinDiaria: double.tryParse(
+                          -1,
+                      deltaDensidadMinDiaria:
+                          double.tryParse(
                             deltaCtrl.text.replaceAll(',', '.'),
                           ) ??
                           0,
-                      frecuenciaMedicionHoras:
-                          int.tryParse(freqCtrl.text) ?? 0,
+                      frecuenciaMedicionHoras: int.tryParse(freqCtrl.text) ?? 0,
                     );
                 if (err != null) {
                   setModalState(() => dialogError = err);
@@ -528,9 +529,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
         .read(catalogsViewModelProvider.notifier)
         .toggleUserStatus(user);
     if (err != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err)),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
     }
   }
 
@@ -639,18 +638,21 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
               runSpacing: 6,
               children: [
                 ChoiceChip(
+                  showCheckmark: false,
                   avatar: const Icon(Icons.storage, size: 18),
                   label: const Text('Recipientes'),
                   selected: activeSection == 0,
                   onSelected: (_) => setState(() => _sectionIndex = 0),
                 ),
                 ChoiceChip(
+                  showCheckmark: false,
                   avatar: const Icon(Icons.tune, size: 18),
                   label: const Text('Perfiles'),
                   selected: activeSection == 1,
                   onSelected: (_) => setState(() => _sectionIndex = 1),
                 ),
                 ChoiceChip(
+                  showCheckmark: false,
                   avatar: const Icon(Icons.landscape_outlined, size: 18),
                   label: const Text('Parcelas'),
                   selected: activeSection == 2,
@@ -658,6 +660,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 ),
                 if (isChief)
                   ChoiceChip(
+                    showCheckmark: false,
                     avatar: const Icon(Icons.group, size: 18),
                     label: const Text('Usuarios'),
                     selected: activeSection == 3,
@@ -668,20 +671,31 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           ),
           if (!isChief)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.margin,
+                vertical: AppSpacing.xs,
+              ),
               child: Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.black12,
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(AppRadii.control),
+                  border: Border.all(color: AppColors.border),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.lock_outline, size: 18),
-                    SizedBox(width: 8),
+                    const Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         'Vista de solo lectura (alta reservada a ENOLOGO_JEFE).',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -690,32 +704,34 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
             ),
           if (isChief && activeSection == 3 && !auth.hasOnlineSession)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.margin,
+                vertical: AppSpacing.xs,
+              ),
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.statusWarning.withValues(alpha: 0.14),
+                  color: AppColors.statusWarning.withValues(alpha: 0.10),
                   border: Border.all(
-                    color: AppTheme.statusWarning.withValues(alpha: 0.6),
+                    color: AppColors.statusWarning.withValues(alpha: 0.40),
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppRadii.control),
                 ),
                 child: Row(
                   children: [
                     const Icon(
                       Icons.cloud_off_outlined,
                       size: 20,
-                      color: AppTheme.statusWarning,
+                      color: AppColors.statusWarning,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         auth.isOfflineMode
                             ? 'Modo Offline activo: crear nuevos usuarios requiere conexión con el servidor para evitar rechazos al sincronizar.'
                             : 'Sesión iniciada sin conexión: cierra sesión e inicia en modo Online para registrar nuevos usuarios.',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                        style: AppTypography.labelMd.copyWith(
+                          color: AppColors.statusWarning,
                         ),
                       ),
                     ),
@@ -739,38 +755,40 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                 0 => _showNewVesselDialog(),
                 1 => _showNewProfileDialog(),
                 2 => _showNewParcelaDialog(),
-                _ => auth.hasOnlineSession
-                    ? _showNewUserDialog()
-                    : _showOfflineUserCreationBlockedDialog(
-                        isOfflineMode: auth.isOfflineMode,
-                      ),
+                _ =>
+                  auth.hasOnlineSession
+                      ? _showNewUserDialog()
+                      : _showOfflineUserCreationBlockedDialog(
+                          isOfflineMode: auth.isOfflineMode,
+                        ),
               },
               icon: const Icon(Icons.add),
-              label: Text(
-                switch (activeSection) {
-                  0 => 'Nuevo Recipiente',
-                  1 => 'Nuevo Perfil',
-                  2 => 'Nueva Parcela',
-                  _ => 'Nuevo Usuario',
-                },
-              ),
+              label: Text(switch (activeSection) {
+                0 => 'Nuevo Recipiente',
+                1 => 'Nuevo Perfil',
+                2 => 'Nueva Parcela',
+                _ => 'Nuevo Usuario',
+              }),
             )
           : null,
     );
   }
 
   Widget _buildVesselsList() {
-    final items = ref.watch(vesselsStreamProvider).value ?? const <VesselItem>[];
+    final items =
+        ref.watch(vesselsStreamProvider).value ?? const <VesselItem>[];
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: items.length,
       itemBuilder: (context, idx) {
         final r = items[idx];
-        final ratio =
-            (r.volumenOcupadoLitros / r.capacidadLitros).clamp(0.0, 1.0);
+        final ratio = (r.volumenOcupadoLitros / r.capacidadLitros).clamp(
+          0.0,
+          1.0,
+        );
         return Card(
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -780,32 +798,41 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
                     Expanded(
                       child: Text(
                         r.codigoRecipiente,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        style: AppTypography.headlineSm.copyWith(
+                          color: AppColors.onSurface,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Chip(
-                      label: Text(r.estado),
-                      backgroundColor: r.estado == 'OCUPADO'
-                          ? AppTheme.winePrimary.withValues(alpha: 0.12)
-                          : AppTheme.statusOk.withValues(alpha: 0.12),
+                    const SizedBox(width: AppSpacing.sm),
+                    StatusChip(
+                      label: r.estado,
+                      tone: r.estado == 'OCUPADO'
+                          ? StatusTone.primary
+                          : StatusTone.ok,
+                      compact: true,
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   '${r.tipo} • ${r.materialRoble} • ${r.cantidadUnidades} ud(s)',
-                  style: const TextStyle(color: Colors.black54),
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(value: ratio),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpacing.sm),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadii.sm),
+                  child: LinearProgressIndicator(value: ratio, minHeight: 6),
+                ),
+                const SizedBox(height: AppSpacing.xs),
                 Text(
                   '${r.volumenOcupadoLitros.toStringAsFixed(0)} / ${r.capacidadLitros.toStringAsFixed(0)} L',
-                  style: Theme.of(context).textTheme.labelMedium,
+                  style: AppTypography.labelMd.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontFeatures: AppTypography.tabularNumbers,
+                  ),
                 ),
               ],
             ),
@@ -816,7 +843,8 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
   }
 
   Widget _buildProfilesList() {
-    final items = ref.watch(profilesStreamProvider).value ??
+    final items =
+        ref.watch(profilesStreamProvider).value ??
         const <FermentationProfileItem>[];
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -825,10 +853,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
         final p = items[idx];
         return Card(
           child: ListTile(
-            leading: const Icon(
-              Icons.thermostat,
-              color: AppTheme.winePrimary,
-            ),
+            leading: const Icon(Icons.thermostat, color: AppTheme.winePrimary),
             title: Text(
               p.nombrePerfil,
               style: const TextStyle(fontWeight: FontWeight.bold),
@@ -860,7 +885,7 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           child: ListTile(
             leading: const Icon(
               Icons.landscape_outlined,
-              color: AppTheme.winePrimary,
+              color: AppColors.tertiary,
             ),
             title: Text(
               '${p.codigoParcela} • ${p.variedadPrincipal}',
@@ -888,34 +913,46 @@ class _CatalogsScreenState extends ConsumerState<CatalogsScreen> {
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: isActive
-                  ? AppTheme.winePrimary.withValues(alpha: 0.12)
-                  : Colors.black12,
+                  ? AppColors.primaryFixed
+                  : AppColors.surfaceContainerHigh,
               child: Icon(
                 u.rol == 'ENOLOGO_JEFE'
                     ? Icons.verified_user
                     : Icons.engineering,
-                color: isActive ? AppTheme.winePrimary : Colors.black45,
+                color: isActive
+                    ? AppColors.primary
+                    : AppColors.onSurfaceVariant,
               ),
             ),
             title: Text(
               '${u.nombre} ${u.apellido}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+              style: AppTypography.labelLg,
             ),
-            subtitle: Text('${u.correo}\n${u.rol} • ${u.estado}'),
+            subtitle: Text(
+              '${u.correo}\n${u.rol} • ${u.estado}',
+              style: AppTypography.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
             isThreeLine: true,
             trailing: isSelf
-                ? const Chip(label: Text('Actual'))
+                ? const StatusChip(
+                    label: 'Actual',
+                    tone: StatusTone.primary,
+                    compact: true,
+                  )
                 : IconButton(
-                    tooltip:
-                        isActive ? 'Desactivar usuario' : 'Reactivar usuario',
+                    tooltip: isActive
+                        ? 'Desactivar usuario'
+                        : 'Reactivar usuario',
                     onPressed: () => _toggleUserStatus(u),
                     icon: Icon(
                       isActive
                           ? Icons.person_off_outlined
                           : Icons.person_add_alt_1_outlined,
                       color: isActive
-                          ? AppTheme.statusCritical
-                          : AppTheme.statusOk,
+                          ? AppColors.statusCritical
+                          : AppColors.statusOk,
                     ),
                   ),
           ),
